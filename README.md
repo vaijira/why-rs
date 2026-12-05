@@ -1,6 +1,10 @@
 # why-rs
 
-Rust causal related tools. Inspired by daggity and pywhy.
+Causal inference tools in Rust: the algorithms of the Causal AI book, from
+d-separation and the ID algorithm to causal reinforcement learning, structure
+learning and neural causal models, plus a web UI for drawing causal diagrams.
+Inspired by [dagitty](https://www.dagitty.net/) and
+[PyWhy](https://www.pywhy.org/).
 
 ## Workspace layout
 
@@ -9,9 +13,10 @@ it is not a package itself. Every crate lives under [crates/](crates/):
 
 | Crate / directory | Purpose |
 | --- | --- |
-| [crates/why-data/](crates/why-data/) | Causal data structures (graphs, DAG algorithms) |
-| [crates/why-parser/](crates/why-parser/) | Parsers for causal model formats |
-| [crates/why-ui/](crates/why-ui/) | Web UI, a WASM crate built with [dominator](https://crates.io/crates/dominator) |
+| [crates/why-data/](crates/why-data/) | The core library: causal diagrams, d-separation, back-door, do-calculus, ID, C-INFER and σ-calculus, symbolic structural causal models, and the book's chapters on fairness, explanations, causal RL, transportability, generalization, abstractions, structure learning, representation learning, parametric identification and the causal hierarchy |
+| [crates/why-ncm/](crates/why-ncm/) | Neural causal models trained with [burn](https://burn.dev/) (chapters 13–15). A separate crate so `burn` stays out of the web bundle |
+| [crates/why-parser/](crates/why-parser/) | Parsers for the [dagitty](https://www.dagitty.net/) graph syntax and the book's section format (`<NODES>`, `<EDGES>`, `<TASK>`, …) |
+| [crates/why-ui/](crates/why-ui/) | Web UI for drawing and editing causal diagrams, a WASM crate built with [dominator](https://crates.io/crates/dominator) |
 | [crates/why-ui/dist/](crates/why-ui/dist/) | Static assets served to the browser (`index.html`, images) |
 | [examples/](examples/) | Sample datasets |
 
@@ -89,6 +94,27 @@ crate, use `-p`:
 ```sh
 cargo test -p why-data
 ```
+
+Each crate's API documentation starts with an overview and an example:
+
+```sh
+cargo doc --no-deps --open
+```
+
+### Book examples
+
+The examples port the book's worked examples and check their results against
+the book or its companion notebooks, so they double as readable tests:
+
+```sh
+cargo run -p why-data --example chapter4_part2     # do-calculus and ID
+cargo run -p why-data --example chapter16_discovery
+cargo run -p why-ncm --example chapter13_ncm       # trains networks; about a minute
+```
+
+The full list is in [crates/why-data/examples/](crates/why-data/examples/),
+[crates/why-ncm/examples/](crates/why-ncm/examples/) and
+[crates/why-parser/examples/](crates/why-parser/examples/).
 
 ## License
 
