@@ -84,6 +84,7 @@ pub use invariance::{conditional_invariance, interventional_partition, observati
 
 /// What can go wrong with an abstraction.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum AbstractionError {
     /// A cluster has no members, or a cluster name is used twice.
     BadCluster(String),
@@ -111,13 +112,15 @@ pub enum AbstractionError {
     /// The structural model failed.
     Scm(ScmError),
     /// A graph operation failed.
-    Graph(String),
+    Graph(DSepError),
     /// The query is not identifiable, or malformed.
     Identification(CtfError),
     /// Evaluating an estimand failed.
     Transport(TransportError),
     /// The data are malformed.
     Data(String),
+    /// A data set could not be read or queried.
+    Dataset(FairnessError),
     /// An enumeration needs more than the given number of entries.
     TooLarge(usize),
 }
@@ -130,7 +133,7 @@ impl From<ScmError> for AbstractionError {
 
 impl From<DSepError> for AbstractionError {
     fn from(e: DSepError) -> Self {
-        Self::Graph(e.to_string())
+        Self::Graph(e)
     }
 }
 
@@ -148,7 +151,7 @@ impl From<TransportError> for AbstractionError {
 
 impl From<FairnessError> for AbstractionError {
     fn from(e: FairnessError) -> Self {
-        Self::Data(e.to_string())
+        Self::Dataset(e)
     }
 }
 
@@ -168,13 +171,27 @@ impl fmt::Display for AbstractionError {
             }
             Self::Invariance(v) => write!(f, "the abstract invariance condition fails: {v}"),
             Self::Scm(e) => e.fmt(f),
-            Self::Graph(e) => f.write_str(e),
-            Self::Identification(e) => write!(f, "{e:?}"),
-            Self::Transport(e) => write!(f, "{e:?}"),
+            Self::Graph(e) => e.fmt(f),
+            Self::Identification(e) => e.fmt(f),
+            Self::Transport(e) => e.fmt(f),
             Self::Data(s) => write!(f, "bad data: {s}"),
+            Self::Dataset(e) => e.fmt(f),
             Self::TooLarge(n) => write!(f, "the enumeration needs more than {n} entries"),
         }
     }
 }
 
-impl std::error::Error for AbstractionError {}
+impl std::error::Error for AbstractionError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Scm(e) => e.source(),
+            Self::Graph(e) => e.source(),
+            Self::Identification(e) => e.source(),
+            Self::Transport(e) => e.source(),
+            Self::Dataset(e) => e.source(),
+            _ => None,
+        }
+    }
+}

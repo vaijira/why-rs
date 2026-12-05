@@ -139,6 +139,7 @@ impl<'a> Intervention<'a> {
 
 /// What a σ-calculus query can get wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SigmaError {
     /// The graph surgery or the d-separation test failed.
     Graph(DSepError),
@@ -155,7 +156,16 @@ impl fmt::Display for SigmaError {
     }
 }
 
-impl std::error::Error for SigmaError {}
+impl std::error::Error for SigmaError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 impl From<DSepError> for SigmaError {
     fn from(e: DSepError) -> Self {

@@ -83,9 +83,10 @@ use crate::graph::dseparation::{Admg, DSepError, EdgeKind};
 
 /// What can go wrong.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum RepresentationError {
     /// A graph operation failed or named an unknown variable.
-    Graph(String),
+    Graph(DSepError),
     /// A regime or S-node names a variable the graph lacks.
     UnknownVariable(String),
     /// More regimes than the search over subsets can handle (16).
@@ -94,21 +95,30 @@ pub enum RepresentationError {
 
 impl From<DSepError> for RepresentationError {
     fn from(e: DSepError) -> Self {
-        Self::Graph(e.to_string())
+        Self::Graph(e)
     }
 }
 
 impl fmt::Display for RepresentationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Graph(e) => f.write_str(e),
+            Self::Graph(e) => e.fmt(f),
             Self::UnknownVariable(v) => write!(f, "unknown variable {v}"),
             Self::TooLarge(n) => write!(f, "{n} regimes are more than CRID enumerates"),
         }
     }
 }
 
-impl std::error::Error for RepresentationError {}
+impl std::error::Error for RepresentationError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 /// One intervention target: the mechanism (`None` = a fresh, unshared
 /// one) and whether it is marginal.

@@ -19,16 +19,16 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::CrlError;
-use crate::graph::dseparation::{Admg, EdgeKind};
+use crate::graph::dseparation::{Admg, DSepError, EdgeKind};
 
 /// The most candidate variables [`pomis`] and
 /// [`minimal_intervention_sets`] enumerate subsets of.
 const SUBSET_CAP: usize = 20;
 
-fn check(g: &Admg, names: &[&str]) -> Result<(), CrlError> {
+fn check(g: &Admg, names: &[&str]) -> Result<(), DSepError> {
     for n in names {
         if g.node(n).is_none() {
-            return Err(CrlError::Unknown((*n).to_string()));
+            return Err(DSepError::Unknown((*n).to_string()));
         }
     }
     Ok(())
@@ -45,8 +45,8 @@ fn check(g: &Admg, names: &[&str]) -> Result<(), CrlError> {
 ///
 /// # Errors
 ///
-/// [`CrlError::Unknown`] if a kept variable is not in `g`.
-pub fn latent_projection(g: &Admg, keep: &[&str]) -> Result<Admg, CrlError> {
+/// [`DSepError::Unknown`] if a kept variable is not in `g`.
+pub fn latent_projection(g: &Admg, keep: &[&str]) -> Result<Admg, DSepError> {
     check(g, keep)?;
     let keep: HashSet<&str> = keep.iter().copied().collect();
     let names: Vec<&str> = g.variables();

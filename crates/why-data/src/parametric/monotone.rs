@@ -568,8 +568,10 @@ pub type Event<'a> = (&'a str, &'a [(&'a str, u8)], u8);
 ///
 /// # Errors
 ///
-/// [`ParametricError::NotIdentifiable`] when Algorithm 67 fails or a
-/// reduced factor is not identifiable, [`ParametricError::InvalidInput`]
+/// [`ParametricError::NotIdentifiable`] when Algorithm 67 fails,
+/// [`ParametricError::Identification`] when a reduced factor is not
+/// identifiable (test both with
+/// [`ParametricError::is_not_identifiable`]), [`ParametricError::InvalidInput`]
 /// when `given` has probability zero, and evaluation errors.
 pub fn m_id(
     cgma: &Cgma,

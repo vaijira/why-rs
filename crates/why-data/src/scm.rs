@@ -370,6 +370,7 @@ impl Dist {
 
 /// Anything that can go wrong building or querying a [`Model`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ScmError {
     /// A categorical distribution has no values.
     EmptyDistribution(String),

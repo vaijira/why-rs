@@ -105,6 +105,7 @@ pub use model::Ncm;
 
 /// What can go wrong when building, training or querying an NCM.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum NcmError {
     /// The graph, the query or the model is malformed (see
     /// [`why_data::ncm::NcmError`]).
@@ -166,7 +167,17 @@ impl fmt::Display for NcmError {
     }
 }
 
-impl std::error::Error for NcmError {}
+impl std::error::Error for NcmError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Structure(e) => e.source(),
+            Self::Abstraction(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 /// How an NCM's networks are read (Sec. 13.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

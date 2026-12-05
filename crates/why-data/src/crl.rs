@@ -180,6 +180,7 @@ pub use space::{PolicySpace, Reward, Stage};
 
 /// Everything that can go wrong in this module.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum CrlError {
     /// The policy space is malformed or violates Def. 8.1.1.
     InvalidSpace(String),
@@ -191,6 +192,8 @@ pub enum CrlError {
     Scm(ScmError),
     /// The data could not be built or read.
     Data(String),
+    /// A data set could not be read or queried.
+    Dataset(crate::fairness::FairnessError),
     /// A reward signal holds a value that is not a finite number.
     NonNumericReward {
         /// The reward column.
@@ -240,6 +243,7 @@ impl fmt::Display for CrlError {
             Self::Graph(e) => write!(f, "graph error: {e}"),
             Self::Scm(e) => write!(f, "SCM error: {e}"),
             Self::Data(m) => write!(f, "data error: {m}"),
+            Self::Dataset(e) => write!(f, "data error: {e}"),
             Self::NonNumericReward { column, value } => {
                 write!(f, "reward signal `{column}` holds non-numeric value `{value}`")
             }
@@ -274,7 +278,18 @@ impl fmt::Display for CrlError {
     }
 }
 
-impl std::error::Error for CrlError {}
+impl std::error::Error for CrlError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            Self::Scm(e) => e.source(),
+            Self::Dataset(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 impl From<DSepError> for CrlError {
     fn from(e: DSepError) -> Self {
@@ -290,7 +305,7 @@ impl From<ScmError> for CrlError {
 
 impl From<crate::fairness::FairnessError> for CrlError {
     fn from(e: crate::fairness::FairnessError) -> Self {
-        Self::Data(e.to_string())
+        Self::Dataset(e)
     }
 }
 

@@ -100,6 +100,7 @@ pub use model::{Ascm, ImageCounterfactual};
 
 /// What can go wrong with an ASCM or a bound.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum AscmError {
     /// The structural model failed to build or evaluate.
     Scm(ScmError),
@@ -118,6 +119,8 @@ pub enum AscmError {
     MissingColumn(String),
     /// The data set is malformed, or empty.
     Data(String),
+    /// A data set could not be read or queried.
+    Dataset(FairnessError),
     /// Two images with different labels coincide, so `f_I` is not
     /// invertible in `V` (Def. 14.1.1 (3)).
     NotInvertible,
@@ -163,7 +166,7 @@ impl From<DSepError> for AscmError {
 
 impl From<FairnessError> for AscmError {
     fn from(e: FairnessError) -> Self {
-        Self::Data(e.to_string())
+        Self::Dataset(e)
     }
 }
 
@@ -178,6 +181,7 @@ impl fmt::Display for AscmError {
             }
             Self::MissingColumn(v) => write!(f, "the data have no column for {v}"),
             Self::Data(s) => write!(f, "bad data: {s}"),
+            Self::Dataset(e) => e.fmt(f),
             Self::NotInvertible => f.write_str("the image mechanism is not invertible in V"),
             Self::Positivity(s) => write!(f, "positivity fails: P({s}) = 0"),
             Self::ImpossibleCondition => f.write_str("the conditioning event has probability zero"),
@@ -200,4 +204,15 @@ impl fmt::Display for AscmError {
     }
 }
 
-impl std::error::Error for AscmError {}
+impl std::error::Error for AscmError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Scm(e) => e.source(),
+            Self::Structure(e) => e.source(),
+            Self::Dataset(e) => e.source(),
+            _ => None,
+        }
+    }
+}

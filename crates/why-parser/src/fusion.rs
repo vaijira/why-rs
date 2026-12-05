@@ -309,6 +309,7 @@ impl Document {
 
 /// What went wrong, and where.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ParseError {
     /// The 1-based line the problem was found on.
     pub line: usize,
@@ -318,6 +319,7 @@ pub struct ParseError {
 
 /// The kinds of malformed input this parser rejects.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ErrorKind {
     /// A `<...>` line that is not a section this parser knows.
     UnknownTag(String),

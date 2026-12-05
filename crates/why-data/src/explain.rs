@@ -64,6 +64,7 @@ use crate::scm::{Model, ScmError, Value};
 
 /// Everything that can go wrong while explaining an event.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum ExplainError {
     /// An error from the underlying model.
     Scm(ScmError),
@@ -90,7 +91,7 @@ impl From<ScmError> for ExplainError {
 impl fmt::Display for ExplainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Scm(e) => write!(f, "{e}"),
+            Self::Scm(e) => e.fmt(f),
             Self::NotEndogenous(v) => write!(f, "`{v}` is not an endogenous variable"),
             Self::NotObserved(v) => write!(f, "explanatory variable `{v}` is not in the evidence"),
             Self::OutcomeInSet(v) => write!(f, "the outcome `{v}` cannot explain itself"),
@@ -101,7 +102,16 @@ impl fmt::Display for ExplainError {
     }
 }
 
-impl std::error::Error for ExplainError {}
+impl std::error::Error for ExplainError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Scm(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 /// A variable attribution: one value per explanatory variable, in the order
 /// given to [`Explainer::new`].

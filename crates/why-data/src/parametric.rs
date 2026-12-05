@@ -64,9 +64,10 @@ pub use monotone::{Cgma, CtfTerm, Event, Sign, m_id, m_reduce};
 
 /// What can go wrong.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ParametricError {
     /// A graph operation failed.
-    Graph(String),
+    Graph(DSepError),
     /// A name is not a variable.
     UnknownVariable(String),
     /// A coefficient or covariance is given for a pair with no such edge.
@@ -76,16 +77,42 @@ pub enum ParametricError {
     /// An input is malformed.
     InvalidInput(String),
     /// The counterfactual is not identifiable under the monotonicity
-    /// constraints (Alg. 67 fails, Thm 19.7.8), or a reduced factor is not
-    /// identifiable.
+    /// constraints (Alg. 67 fails, Thm 19.7.8). A reduced factor that is not
+    /// identifiable is reported as [`ParametricError::Identification`]
+    /// instead; [`ParametricError::is_not_identifiable`] covers both.
     NotIdentifiable(String),
     /// Evaluating an estimand failed.
     Transport(TransportError),
+    /// A counterfactual query failed (Sec. 19.7.6.2 reduces to one).
+    Identification(CtfError),
+}
+
+impl ParametricError {
+    /// Whether the query was refused as not identifiable: by Algorithm 67
+    /// ([`ParametricError::NotIdentifiable`]), or because a reduced factor is
+    /// not identifiable ([`CtfError::NotIdentifiable`] or
+    /// [`CtfError::Inconsistent`]).
+    ///
+    /// ```
+    /// use why_data::graph::cinfer::counterfactual::CtfError;
+    /// use why_data::parametric::ParametricError;
+    ///
+    /// assert!(ParametricError::NotIdentifiable("Alg. 67 fails".into()).is_not_identifiable());
+    /// assert!(!ParametricError::from(CtfError::ImpossibleCondition).is_not_identifiable());
+    /// ```
+    #[must_use]
+    pub fn is_not_identifiable(&self) -> bool {
+        matches!(
+            self,
+            Self::NotIdentifiable(_)
+                | Self::Identification(CtfError::NotIdentifiable { .. } | CtfError::Inconsistent { .. })
+        )
+    }
 }
 
 impl From<DSepError> for ParametricError {
     fn from(e: DSepError) -> Self {
-        Self::Graph(e.to_string())
+        Self::Graph(e)
     }
 }
 
@@ -97,22 +124,34 @@ impl From<TransportError> for ParametricError {
 
 impl From<CtfError> for ParametricError {
     fn from(e: CtfError) -> Self {
-        Self::NotIdentifiable(format!("{e:?}"))
+        Self::Identification(e)
     }
 }
 
 impl fmt::Display for ParametricError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Graph(e) => f.write_str(e),
+            Self::Graph(e) => e.fmt(f),
             Self::UnknownVariable(v) => write!(f, "unknown variable {v}"),
             Self::NotAnEdge(e) => write!(f, "{e} is not an edge of the graph"),
             Self::Singular => f.write_str("the system of equations is singular"),
             Self::InvalidInput(s) => f.write_str(s),
             Self::NotIdentifiable(s) => write!(f, "not identifiable: {s}"),
-            Self::Transport(e) => write!(f, "{e:?}"),
+            Self::Transport(e) => e.fmt(f),
+            Self::Identification(e) => e.fmt(f),
         }
     }
 }
 
-impl std::error::Error for ParametricError {}
+impl std::error::Error for ParametricError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            Self::Transport(e) => e.source(),
+            Self::Identification(e) => e.source(),
+            _ => None,
+        }
+    }
+}

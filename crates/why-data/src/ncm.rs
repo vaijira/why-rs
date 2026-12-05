@@ -51,6 +51,7 @@ pub use worlds::{Assignment, Expanded, Fix, World, expand};
 
 /// What an NCM operation can get wrong.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum NcmError {
     /// The graph is malformed or names an unknown variable.
     Graph(DSepError),
@@ -97,7 +98,7 @@ impl fmt::Display for NcmError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Graph(e) => e.fmt(f),
-            Self::Query(e) => write!(f, "{e:?}"),
+            Self::Query(e) => e.fmt(f),
             Self::MissingValue(v) => write!(f, "no level given for the value {v}"),
             Self::UnknownVariable(v) => write!(f, "unknown variable {v}"),
             Self::OutOfDomain { var, value } => write!(f, "{value} is not a level of {var}"),
@@ -115,4 +116,14 @@ impl fmt::Display for NcmError {
     }
 }
 
-impl std::error::Error for NcmError {}
+impl std::error::Error for NcmError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            Self::Query(e) => e.source(),
+            _ => None,
+        }
+    }
+}

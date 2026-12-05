@@ -104,6 +104,7 @@ pub use policy::{
 
 /// Why a transport failed.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum TrError {
     /// Some target c-factor appears in no d-tree.
     NotTransportable {
@@ -153,7 +154,16 @@ impl fmt::Display for TrError {
     }
 }
 
-impl std::error::Error for TrError {}
+impl std::error::Error for TrError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Invalid(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 /// The target policy `σ*_X`, as the conditional tables `P̂(x | pa*)` its
 /// estimand terms need.

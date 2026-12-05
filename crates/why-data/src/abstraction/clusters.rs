@@ -324,7 +324,7 @@ impl Abstraction {
         }
         let keep = self.clustered();
         let projected =
-            latent_projection(g, &keep).map_err(|e| AbstractionError::Graph(e.to_string()))?;
+            latent_projection(g, &keep)?;
         let mut out = Admg::new();
         for c in &self.clusters {
             out.add_node(&c.name);

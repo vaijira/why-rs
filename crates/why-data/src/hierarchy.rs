@@ -117,9 +117,10 @@ impl fmt::Display for Term {
 
 /// What can go wrong.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum HierarchyError {
     /// A graph operation failed, or the graph has a directed cycle.
-    Graph(String),
+    Graph(DSepError),
     /// A name is not a variable of the graph.
     UnknownVariable(String),
     /// An input is malformed.
@@ -133,7 +134,7 @@ pub enum HierarchyError {
 
 impl From<DSepError> for HierarchyError {
     fn from(e: DSepError) -> Self {
-        Self::Graph(e.to_string())
+        Self::Graph(e)
     }
 }
 
@@ -146,12 +147,23 @@ impl From<DiscoveryError> for HierarchyError {
 impl fmt::Display for HierarchyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Graph(e) | Self::InvalidInput(e) => f.write_str(e),
+            Self::Graph(e) => e.fmt(f),
+            Self::InvalidInput(e) => f.write_str(e),
             Self::UnknownVariable(v) => write!(f, "unknown variable {v}"),
             Self::NotRealizable(s) => write!(f, "not realizable: {s}"),
-            Self::Discovery(e) => write!(f, "{e:?}"),
+            Self::Discovery(e) => e.fmt(f),
         }
     }
 }
 
-impl std::error::Error for HierarchyError {}
+impl std::error::Error for HierarchyError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            Self::Discovery(e) => e.source(),
+            _ => None,
+        }
+    }
+}

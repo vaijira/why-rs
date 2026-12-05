@@ -130,9 +130,12 @@ const SUBSET_CAP: usize = 20;
 
 /// What can go wrong in this module.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum TransportError {
     /// A graph query failed: an unknown name, overlapping sets, or a cycle.
     Graph(DSepError),
+    /// A data set could not be read or queried.
+    Dataset(crate::fairness::FairnessError),
     /// A name is not a variable of the diagram, or not a source domain.
     Unknown(String),
     /// A source domain was declared twice, or under the reserved name `*`.
@@ -159,14 +162,15 @@ impl From<DSepError> for TransportError {
 
 impl From<crate::fairness::FairnessError> for TransportError {
     fn from(e: crate::fairness::FairnessError) -> Self {
-        Self::InvalidInput(e.to_string())
+        Self::Dataset(e)
     }
 }
 
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Graph(e) => write!(f, "{e}"),
+            Self::Graph(e) => e.fmt(f),
+            Self::Dataset(e) => e.fmt(f),
             Self::Unknown(v) => write!(f, "unknown variable or domain `{v}`"),
             Self::DuplicateSource(s) => write!(f, "source domain `{s}` is declared twice or reserved"),
             Self::NotTransportable(why) => write!(f, "not transportable: {why}"),
@@ -178,7 +182,17 @@ impl fmt::Display for TransportError {
     }
 }
 
-impl std::error::Error for TransportError {}
+impl std::error::Error for TransportError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            Self::Dataset(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 /// A domain: the target `π*` or a named source, possibly under an
 /// intervention regime.
@@ -615,7 +629,7 @@ impl SelectionDiagram {
         let mut all: Vec<&str> = keep.to_vec();
         all.extend(s_nodes.iter().map(|(_, n)| n.as_str()));
         let projected = crate::crl::latent_projection(&self.augmented(), &all)
-            .map_err(|e| TransportError::InvalidInput(e.to_string()))?;
+?;
         let s_names: HashSet<&str> = s_nodes.iter().map(|(_, n)| n.as_str()).collect();
         let mut graph = Admg::new();
         for v in projected.variables() {

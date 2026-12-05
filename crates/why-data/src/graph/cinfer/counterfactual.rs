@@ -259,6 +259,7 @@ impl fmt::Display for CtfQuery {
 
 /// Why [`CtfQuery::parse`] rejected its input.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ParseCtfError {
     /// The byte offset of the problem.
     pub at: usize,
@@ -587,6 +588,7 @@ pub struct CtfDerivation {
 
 /// Why a counterfactual query could not be identified.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CtfError {
     /// A ctf-factor gives one variable two values, so the Ξ-operator does not
     /// apply, and by Lemma 5.5.1 the query is not identifiable from any
@@ -642,7 +644,16 @@ impl fmt::Display for CtfError {
     }
 }
 
-impl std::error::Error for CtfError {}
+impl std::error::Error for CtfError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 /// Which side of the conditioning bar an event is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

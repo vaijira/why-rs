@@ -928,3 +928,22 @@ fn algorithm_19_with_a_diagram_recovers_example_8_24() {
     let blind = Task::new(Regime::See, Assumptions::None, example_8_23_space(), Reward::total(["Y"]));
     assert!(matches!(blind.justification(), Err(CrlError::NotIdentifiable(_))));
 }
+
+/// Wrapped errors keep their type, show the wrapped message rather than its
+/// `Debug` form, and do not hand it out again as `source()`.
+#[test]
+fn wrapped_errors_are_typed_and_transparent() {
+    use std::error::Error as _;
+    let inner = crate::fairness::FairnessError::UnknownColumn("r".into());
+    let e = CrlError::from(inner.clone());
+    assert_eq!(e, CrlError::Dataset(inner.clone()));
+    assert_eq!(e.to_string(), format!("data error: {inner}"));
+    assert!(e.source().is_none());
+
+    let mut g = Admg::new();
+    g.directed("X", "Y");
+    assert_eq!(
+        latent_projection(&g, &["X", "Z"]).unwrap_err(),
+        DSepError::Unknown("Z".into())
+    );
+}

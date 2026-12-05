@@ -435,6 +435,7 @@ pub struct Derivation {
 
 /// Why C-INFER failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CInferError {
     /// Some target c-factor appears in no d-tree.
     NotIdentifiable {
@@ -462,12 +463,21 @@ impl fmt::Display for CInferError {
                 let names: Vec<String> = unmapped.iter().map(ToString::to_string).collect();
                 write!(f, "not identifiable: no input yields {}", names.join(", "))
             }
-            Self::Graph(e) => write!(f, "{e}"),
+            Self::Graph(e) => e.fmt(f),
         }
     }
 }
 
-impl std::error::Error for CInferError {}
+impl std::error::Error for CInferError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 /// `An(seeds)` in `g`, as names.
 fn ancestors(g: &Admg, seeds: &VarSet) -> Result<VarSet, DSepError> {

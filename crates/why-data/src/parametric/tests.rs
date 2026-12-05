@@ -476,10 +476,7 @@ fn late_under_monotonicity() {
             assert!((est - m.truth(&ev, &compliers)).abs() < 1e-9, "seed {seed}");
         }
         let plain = Cgma::new(&g, &[]).unwrap();
-        assert!(matches!(
-            m_id(&plain, &compliers, &[], &p),
-            Err(ParametricError::NotIdentifiable(_))
-        ));
+        assert!(m_id(&plain, &compliers, &[], &p).unwrap_err().is_not_identifiable());
     }
 }
 
@@ -690,7 +687,7 @@ fn m_id_is_sound_on_random_monotone_scms() {
                     );
                     answered += 1;
                 }
-                Err(ParametricError::NotIdentifiable(_)) => refused += 1,
+                Err(e) if e.is_not_identifiable() => refused += 1,
                 Err(ParametricError::InvalidInput(_)) => {}
                 Err(e) => panic!("seed {seed}: {e}"),
             }
@@ -700,4 +697,14 @@ fn m_id_is_sound_on_random_monotone_scms() {
         answered >= 15 && refused >= 3,
         "{answered} answered, {refused} refused"
     );
+}
+
+/// A failed counterfactual query is kept as a `CtfError`, displayed with its
+/// own message instead of its `Debug` form.
+#[test]
+fn ctf_errors_stay_typed() {
+    use crate::graph::cinfer::counterfactual::CtfError;
+    let e = ParametricError::from(CtfError::ImpossibleCondition);
+    assert_eq!(e, ParametricError::Identification(CtfError::ImpossibleCondition));
+    assert_eq!(e.to_string(), CtfError::ImpossibleCondition.to_string());
 }

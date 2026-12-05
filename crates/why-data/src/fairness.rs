@@ -85,6 +85,7 @@ pub use transport::CausalIf;
 
 /// Everything that can go wrong while loading data or estimating measures.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum FairnessError {
     /// Malformed CSV input.
     Csv {

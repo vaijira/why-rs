@@ -78,9 +78,10 @@ pub use pag::{Mark, Pag};
 
 /// What can go wrong when learning a structure.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum DiscoveryError {
     /// A graph operation failed.
-    Graph(String),
+    Graph(DSepError),
     /// A name is not a variable of the graph or the data.
     UnknownVariable(String),
     /// A variable's name clashes with an F-node's (`F1`, `F2`, …).
@@ -95,14 +96,14 @@ pub enum DiscoveryError {
 
 impl From<DSepError> for DiscoveryError {
     fn from(e: DSepError) -> Self {
-        Self::Graph(e.to_string())
+        Self::Graph(e)
     }
 }
 
 impl fmt::Display for DiscoveryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Graph(e) => f.write_str(e),
+            Self::Graph(e) => e.fmt(f),
             Self::UnknownVariable(v) => write!(f, "unknown variable {v}"),
             Self::Reserved(v) => write!(f, "{v} is reserved for an F-node"),
             Self::Mismatch => f.write_str("the graphs are over different variables"),
@@ -112,4 +113,13 @@ impl fmt::Display for DiscoveryError {
     }
 }
 
-impl std::error::Error for DiscoveryError {}
+impl std::error::Error for DiscoveryError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            _ => None,
+        }
+    }
+}

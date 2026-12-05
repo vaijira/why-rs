@@ -116,7 +116,7 @@ pub fn score_tr(d: &SelectionDiagram, z: &[&str], y: &str) -> Result<ScoreTr, Tr
     outer.extend(tilde.iter().cloned());
     let kept: Vec<String> = outer.iter().cloned().collect();
     let proj = crate::crl::latent_projection(g, &as_refs(&kept))
-        .map_err(|e| TransportError::InvalidInput(e.to_string()))?;
+?;
     let mut factors = Vec::new();
     let mut assignment = Vec::new();
     for c in &components {

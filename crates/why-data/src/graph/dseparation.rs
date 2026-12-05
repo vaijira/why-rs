@@ -49,6 +49,7 @@ pub enum EdgeKind {
 
 /// What a d-separation query can get wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DSepError {
     /// A queried name is not in the graph.
     Unknown(String),

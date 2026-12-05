@@ -571,6 +571,7 @@ impl fmt::Display for Hedge {
 
 /// Why identification failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum IdError {
     /// The effect is not identifiable, witnessed by a hedge.
     NotIdentifiable(Hedge),
@@ -588,12 +589,21 @@ impl fmt::Display for IdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotIdentifiable(h) => write!(f, "not identifiable ({h})"),
-            Self::Graph(e) => write!(f, "{e}"),
+            Self::Graph(e) => e.fmt(f),
         }
     }
 }
 
-impl std::error::Error for IdError {}
+impl std::error::Error for IdError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Graph(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 /// The distribution the recursion carries.
 ///
