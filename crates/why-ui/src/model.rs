@@ -106,7 +106,7 @@ impl NodeInfo {
 
 impl Display for NodeInfo {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if *self.vertex_type.lock_ref() == VertexType::None {
+        if *self.vertex_type.lock_ref() == VertexType::Plain {
             write!(f, r#"{} [pos="{}"]"#, self.id, self.layout_pos.get())
         } else {
             write!(
@@ -152,7 +152,6 @@ impl Display for UiGraph {
         fn write_graph<Ty: petgraph::EdgeType>(
             f: &mut fmt::Formatter<'_>,
             g: &Graph<Arc<NodeInfo>, Arc<EdgeInfo>, Ty>,
-            arrow: &str,
         ) -> fmt::Result {
             for node in g.node_weights() {
                 writeln!(f, "{node}")?;
@@ -160,8 +159,9 @@ impl Display for UiGraph {
             for edge in g.edge_references() {
                 writeln!(
                     f,
-                    "{} {arrow} {}{}",
+                    "{} {} {}{}",
                     g[edge.source()].id,
+                    edge.weight().edge_type.get().operator(),
                     g[edge.target()].id,
                     edge.weight()
                 )?;
@@ -172,11 +172,11 @@ impl Display for UiGraph {
         match self {
             CausalGraph::Dag(g) => {
                 f.write_str("dag {\n")?;
-                write_graph(f, g, "->")?;
+                write_graph(f, g)?;
             }
             CausalGraph::Ungraph(g) => {
                 f.write_str("graph {\n")?;
-                write_graph(f, g, "--")?;
+                write_graph(f, g)?;
             }
         }
         f.write_str("}")
@@ -206,6 +206,16 @@ B -> D
 B -> Z [pos=0.68,-0.496]
 E -> D
 }"#
+        );
+    }
+
+    #[test]
+    fn each_edge_is_written_with_its_own_operator() {
+        let doc = why_parser::dagitty::parse("dag { A; B; C; A <-> B; B -- C; A -> C }").unwrap();
+        let g = UiGraph::from_dagitty(&doc);
+        assert_eq!(
+            g.to_string(),
+            "dag {\nA [pos=\"0,0\"]\nB [pos=\"0,0\"]\nC [pos=\"0,0\"]\nA <-> B\nB -- C\nA -> C\n}"
         );
     }
 

@@ -1,5 +1,5 @@
 [package]
-name = "why-ui-rs"
+name = "why-ui"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true

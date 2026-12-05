@@ -19,14 +19,14 @@ pub struct SvgVertex {
     drag_offset: Mutable<Point<f64>>,
 }
 
-const CSS_VERTEX_TYPE_NONE_FILL_COLOR: &str = "#aaaaaa";
+const CSS_VERTEX_TYPE_PLAIN_FILL_COLOR: &str = "#aaaaaa";
 const CSS_VERTEX_TYPE_EXPOSURE_FILL_COLOR: &str = "#bed403";
 const CSS_VERTEX_TYPE_OUTCOME_FILL_COLOR: &str = "#00a2e0";
 const CSS_VERTEX_TYPE_SELECTED_FILL_COLOR: &str = "#aaaaaa";
 const CSS_VERTEX_TYPE_ADJUSTED_FILL_COLOR: &str = "#ffffff";
 const CSS_VERTEX_TYPE_UNOBSERVED_FILL_COLOR: &str = "#00a2e0";
 
-const CSS_VERTEX_TYPE_NONE_STROKE_COLOR: &str = "#666666";
+const CSS_VERTEX_TYPE_PLAIN_STROKE_COLOR: &str = "#666666";
 const CSS_VERTEX_TYPE_EXPOSURE_STROKE_COLOR: &str = "#000000";
 const CSS_VERTEX_TYPE_OUTCOME_STROKE_COLOR: &str = "#000000";
 const CSS_VERTEX_TYPE_SELECTED_STROKE_COLOR: &str = "#666666";
@@ -63,7 +63,7 @@ impl SvgVertex {
                 }))
                 .attr_signal("fill", info.vertex_type.signal_ref({|v_type|
                     match v_type {
-                        VertexType::None => CSS_VERTEX_TYPE_NONE_FILL_COLOR,
+                        VertexType::Plain => CSS_VERTEX_TYPE_PLAIN_FILL_COLOR,
                         VertexType::Exposure => CSS_VERTEX_TYPE_EXPOSURE_FILL_COLOR,
                         VertexType::Outcome => CSS_VERTEX_TYPE_OUTCOME_FILL_COLOR,
                         VertexType::Selected => CSS_VERTEX_TYPE_SELECTED_FILL_COLOR,
@@ -73,7 +73,7 @@ impl SvgVertex {
                 }))
                 .attr_signal("stroke", info.vertex_type.signal_ref({|v_type|
                     match v_type {
-                        VertexType::None => CSS_VERTEX_TYPE_NONE_STROKE_COLOR,
+                        VertexType::Plain => CSS_VERTEX_TYPE_PLAIN_STROKE_COLOR,
                         VertexType::Exposure => CSS_VERTEX_TYPE_EXPOSURE_STROKE_COLOR,
                         VertexType::Outcome => CSS_VERTEX_TYPE_OUTCOME_STROKE_COLOR,
                         VertexType::Selected => CSS_VERTEX_TYPE_SELECTED_STROKE_COLOR,

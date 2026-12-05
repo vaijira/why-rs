@@ -90,7 +90,7 @@ them together if the layout changes again.
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:10001/
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:10001/js/index.js
 # the wasm filename is content-hashed; read it out of index.js first
-curl -s http://localhost:10001/js/index.js | grep -o 'assets/why_ui_rs-[a-z0-9]*\.wasm'
+curl -s http://localhost:10001/js/index.js | grep -o 'assets/why_ui-[a-z0-9]*\.wasm'
 ```
 
 All three should return `200`. A `200` on `index.js` alone is not enough — the
@@ -133,9 +133,9 @@ cargo run -p why-parser --example notebook_graphs  # the book's file format
 ```
 
 The root is a virtual manifest, so these cover all members by default — no
-`--workspace` needed. As of the last verified run the workspace has 388 tests
+`--workspace` needed. As of the last verified run the workspace has 389 tests
 (284 in `why-data` plus 65 doctests, 10 in `why-ncm` plus 1 doctest, 22 in
-`why-parser` plus 4 doctests, 2 in `why-ui-rs`), all passing. The `why-ncm` tests train
+`why-parser` plus 4 doctests, 3 in `why-ui`), all passing. The `why-ncm` tests train
 networks and take about 31 s. Clippy 1.100 reports one lint, `needless_range_loop` in
 `fairness/estimate.rs`, which older toolchains did not flag; the warnings this
 file used to record were fixed in f9aee15. Cargo's
@@ -158,7 +158,7 @@ not build for wasm. Verify with:
 
 ```sh
 cargo build -p why-data --target wasm32-unknown-unknown
-cargo build -p why-ui-rs --target wasm32-unknown-unknown
+cargo build -p why-ui --target wasm32-unknown-unknown
 ```
 
 The getrandom/uuid feature setup is in [rssn-wasm.md](docs/agents/rssn-wasm.md).

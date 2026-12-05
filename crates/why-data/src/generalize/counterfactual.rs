@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use super::TrError;
+use super::GeneralizeError;
 use super::policy::{DomainInput, TrFactor, TrTree, grow, input_tag, to_estimand};
 use crate::graph::cinfer::VarSet;
 use crate::graph::cinfer::counterfactual::{Built, CtfError, CtfQuery, CtfTree, build, compose};
@@ -44,7 +44,7 @@ pub struct CtfTrDerivation {
     pub estimand: CtfTrEstimand,
 }
 
-impl From<CtfError> for TrError {
+impl From<CtfError> for GeneralizeError {
     fn from(e: CtfError) -> Self {
         match e {
             CtfError::Inconsistent { factor, .. } => Self::Inconsistent { factor },
@@ -98,15 +98,15 @@ impl From<CtfError> for TrError {
 ///
 /// # Errors
 ///
-/// [`TrError::Inconsistent`] when a ctf-factor cannot be collapsed;
-/// [`TrError::NotTransportable`] when some c-factor appears in no d-tree;
-/// [`TrError::ImpossibleCondition`] and [`TrError::Invalid`] for malformed
+/// [`GeneralizeError::Inconsistent`] when a ctf-factor cannot be collapsed;
+/// [`GeneralizeError::NotTransportable`] when some c-factor appears in no d-tree;
+/// [`GeneralizeError::ImpossibleCondition`] and [`GeneralizeError::Invalid`] for malformed
 /// queries or inputs.
 pub fn ctf_tr(
     d: &SelectionDiagram,
     query: &CtfQuery,
     inputs: &[DomainInput],
-) -> Result<CtfTrDerivation, TrError> {
+) -> Result<CtfTrDerivation, GeneralizeError> {
     let g = d.graph();
     let plan = match build(g, query)? {
         Built::Constant(query_tree, value) => {
@@ -159,7 +159,7 @@ pub fn ctf_tr(
         }
     }
     if !unmapped.is_empty() {
-        return Err(TrError::NotTransportable {
+        return Err(GeneralizeError::NotTransportable {
             input_trees,
             unmapped,
         });

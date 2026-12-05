@@ -86,11 +86,11 @@ impl VariableSection {
                     .attr("name", "variable_type")
                     .attr("type", "radio")
                     .attr("alt", "None variable")
-                    .apply(|dom| Self::check_vertex_type(dom, node_info, VertexType::None))
+                    .apply(|dom| Self::check_vertex_type(dom, node_info, VertexType::Plain))
                     .attr("value", "exposure")
                     .with_node!(_input_element => {
                         .event(clone!(svg_graph, node_info => move |_: events::Click| {
-                            Self::update_vertex_type(&svg_graph, &node_info, VertexType::None);
+                            Self::update_vertex_type(&svg_graph, &node_info, VertexType::Plain);
                         }))
                     })
                 }))

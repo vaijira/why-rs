@@ -753,7 +753,7 @@ fn example_12_13_combines_two_soft_experiments() {
     for one in &inputs {
         assert!(matches!(
             sigma_tr(&d, &q, std::slice::from_ref(one)),
-            Err(TrError::NotTransportable { .. })
+            Err(GeneralizeError::NotTransportable { .. })
         ));
     }
     let m = Model::new(&d, 7);
@@ -815,7 +815,7 @@ fn example_12_14_transports_the_loan_policy() {
                └─ [π, σ] Q^*[Z; σ_{X}]\n"
     );
     // The target's own data cannot produce either factor (Ex. 12.14).
-    let Err(TrError::NotTransportable { unmapped, .. }) = sigma_tr(&d, &q, &inputs[..1]) else {
+    let Err(GeneralizeError::NotTransportable { unmapped, .. }) = sigma_tr(&d, &q, &inputs[..1]) else {
         panic!("P*(V) alone transports the loan policy")
     };
     assert_eq!(unmapped.len(), 2);
@@ -911,7 +911,7 @@ fn sigma_tr_is_sound_and_extends_c_infer() {
                     }
                     assert_policy_sound(&m, &q, &t.estimand, &label);
                 }
-                Err(TrError::NotTransportable { .. }) => refused += 1,
+                Err(GeneralizeError::NotTransportable { .. }) => refused += 1,
                 Err(e) => panic!("{label}: {e}"),
             }
 
@@ -993,7 +993,7 @@ fn example_12_20_transports_the_ett_from_a_scholarship_program() {
         DomainInput::observational(Domain::source("1")),
         DomainInput::new(Domain::source("2"), Regime::new().policy("X", &[])),
     ];
-    assert!(matches!(ctf_tr(&d, &q, &swapped), Err(TrError::NotTransportable { .. })));
+    assert!(matches!(ctf_tr(&d, &q, &swapped), Err(GeneralizeError::NotTransportable { .. })));
 }
 
 /// Example 12.18: `P(y_x, x')` is inconsistent in the bow arc, whatever the
@@ -1009,7 +1009,7 @@ fn example_12_18_inconsistent_factors_are_not_transportable() {
         DomainInput::observational(Domain::Target),
         DomainInput::new(Domain::source("1"), Regime::new().atomic(&["X"])),
     ];
-    assert!(matches!(ctf_tr(&d, &q, &all), Err(TrError::Inconsistent { .. })));
+    assert!(matches!(ctf_tr(&d, &q, &all), Err(GeneralizeError::Inconsistent { .. })));
 }
 
 #[test]
@@ -1115,7 +1115,7 @@ fn ctf_tr_is_sound_and_extends_ctf_infer() {
                         transported += 1;
                         assert_ctf_sound(&m, &q, &t, &label);
                     }
-                    Err(TrError::NotTransportable { .. } | TrError::Inconsistent { .. }) => refused += 1,
+                    Err(GeneralizeError::NotTransportable { .. } | GeneralizeError::Inconsistent { .. }) => refused += 1,
                     Err(e) => panic!("{label}: {e}"),
                 }
             }

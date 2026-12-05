@@ -45,8 +45,8 @@ mod grammar {
 /// The role dagitty gives a vertex.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum VertexType {
-    /// Default vertex type
-    None,
+    /// A variable with no role attribute.
+    Plain,
     /// Adjusted vertex,
     Adjusted,
     /// Exposure vertex
@@ -61,10 +61,10 @@ pub enum VertexType {
 
 impl fmt::Display for VertexType {
     /// Writes the attribute dagitty uses for this type; nothing for
-    /// [`VertexType::None`].
+    /// [`VertexType::Plain`].
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            VertexType::None => "",
+            VertexType::Plain => "",
             VertexType::Adjusted => "adjusted",
             VertexType::Exposure => "exposure",
             VertexType::Outcome => "outcome",
@@ -77,12 +77,25 @@ impl fmt::Display for VertexType {
 /// The kind of an edge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EdgeType {
-    /// Directed
+    /// `->` (or `<-`, with the endpoints swapped).
     Directed,
-    /// Bidirected
-    _Bidirected,
-    /// Undirected
+    /// `<->`: a latent common cause.
+    Bidirected,
+    /// `--`, and the PAG edges with circle marks (`@->`, `--@`, `@-@`, `@--`
+    /// are read as their mark-free forms).
     Undirected,
+}
+
+impl EdgeType {
+    /// The operator dagitty writes for this kind of edge.
+    #[must_use]
+    pub fn operator(self) -> &'static str {
+        match self {
+            Self::Directed => "->",
+            Self::Bidirected => "<->",
+            Self::Undirected => "--",
+        }
+    }
 }
 
 /// The graph keyword that opens a dagitty document.
@@ -355,7 +368,7 @@ fn position(value: Option<Pair<'_, Rule>>, attr: &Pair<'_, Rule>) -> Result<Poin
 fn parse_node(stmt: Pair<'_, Rule>) -> Result<Node, ParseError> {
     let mut inner = stmt.into_inner();
     let id = node_id(inner.next().expect("node_stmt starts with a node_id"));
-    let mut vertex_type = VertexType::None;
+    let mut vertex_type = VertexType::Plain;
     let mut pos = None;
     if let Some(attrs) = inner.next() {
         let whole = attrs.clone();
@@ -399,7 +412,8 @@ fn parse_edges(stmt: Pair<'_, Rule>, edges: &mut Vec<Edge>) -> Result<(), ParseE
         let (from, to, edge_type) = match op {
             "@->" | "->" => (left, right, EdgeType::Directed),
             "<-@" | "<-" => (right, left, EdgeType::Directed),
-            "--@" | "--" | "<->" | "@-@" | "@--" => (left, right, EdgeType::Undirected),
+            "<->" => (left, right, EdgeType::Bidirected),
+            "--@" | "--" | "@-@" | "@--" => (left, right, EdgeType::Undirected),
             other => unreachable!("edgeop matched {other}"),
         };
         edges.push(Edge {
@@ -441,7 +455,7 @@ E -> D
         assert_eq!(5, doc.edges.len());
         assert_eq!(doc.nodes[0].vertex_type, VertexType::Selected);
         assert_eq!(doc.nodes[0].position, Some(Point::new(-2.2, -1.52)));
-        assert_eq!(doc.nodes[1].vertex_type, VertexType::None);
+        assert_eq!(doc.nodes[1].vertex_type, VertexType::Plain);
         assert_eq!(doc.edges[0].position, None);
         assert_eq!(doc.edges[1].position, Some(Point::new(-0.791, -1.045)));
     }
@@ -466,7 +480,7 @@ E -> D
 
     #[test]
     fn test_edge_chains_and_reversed_arrows() {
-        let doc = parse(r#"dag { A -> B <- C -- D [pos="1,2"] }"#).unwrap();
+        let doc = parse(r#"dag { A -> B <- C -- D <-> E [pos="1,2"] }"#).unwrap();
         let edges: Vec<_> = doc
             .edges
             .iter()
@@ -479,6 +493,7 @@ E -> D
                 ("A", "B", EdgeType::Directed, p),
                 ("C", "B", EdgeType::Directed, p),
                 ("C", "D", EdgeType::Undirected, p),
+                ("D", "E", EdgeType::Bidirected, p),
             ]
         );
     }

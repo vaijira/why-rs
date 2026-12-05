@@ -58,7 +58,7 @@ it is not a package itself. Every crate lives under [crates/](crates/):
    ```text
    crates/why-ui/dist/js/index.js
    crates/why-ui/dist/js/index.js.map
-   crates/why-ui/dist/js/assets/why_ui_rs-<hash>.wasm
+   crates/why-ui/dist/js/assets/why_ui-<hash>.wasm
    ```
 
 3. **Test locally** with the watching dev server:

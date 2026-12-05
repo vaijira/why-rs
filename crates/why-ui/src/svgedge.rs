@@ -115,13 +115,17 @@ impl SvgEdge {
         let p2 = edge_point
             .map(|p| svg_graph.bounds.lock_ref().to_svg_coordinates(&p))
             .unwrap_or(*point_v2);
-        let arrow_head = edge_type == EdgeType::Undirected || edge_type == EdgeType::Directed;
+        let arrow_head = matches!(
+            edge_type,
+            EdgeType::Directed | EdgeType::Bidirected | EdgeType::Undirected
+        );
         let v1_anchor = SvgEdge::svg_edge_anchor(&svg_graph.clone(), v1, point_v1, &p2, arrow_head);
 
         let p1 = edge_point
             .map(|p| svg_graph.bounds.lock_ref().to_svg_coordinates(&p))
             .unwrap_or(*point_v1);
-        let arrow_head = edge_type == EdgeType::Undirected;
+        // `<->` parsed as Undirected before Bidirected existed; draw both alike.
+        let arrow_head = matches!(edge_type, EdgeType::Undirected | EdgeType::Bidirected);
         let v2_anchor = SvgEdge::svg_edge_anchor(svg_graph, v2, point_v2, &p1, arrow_head);
 
         (v1_anchor, v2_anchor)

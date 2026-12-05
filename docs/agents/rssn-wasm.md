@@ -9,7 +9,7 @@ It builds for `wasm32-unknown-unknown`, verified:
 
 ```sh
 cargo build -p why-data --target wasm32-unknown-unknown
-cargo build -p why-ui-rs --target wasm32-unknown-unknown
+cargo build -p why-ui --target wasm32-unknown-unknown
 ```
 
 Three things make that work, and the third is why the `rssn` requirement is

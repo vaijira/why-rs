@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
-use super::TrError;
+use super::GeneralizeError;
 use crate::graph::cinfer::{
     CFactor, CTree, Input, Operator, VarSet, c_components, evaluate, grow_input_tree,
 };
@@ -621,14 +621,14 @@ pub fn map_factors(
 ///
 /// # Errors
 ///
-/// [`TrError::NotTransportable`] when some target c-factor appears in no
+/// [`GeneralizeError::NotTransportable`] when some target c-factor appears in no
 /// d-tree, carrying the d-trees and the missing factors;
-/// [`TrError::Invalid`] for malformed queries or inputs.
+/// [`GeneralizeError::Invalid`] for malformed queries or inputs.
 pub fn sigma_tr(
     d: &SelectionDiagram,
     query: &PolicyQuery,
     inputs: &[DomainInput],
-) -> Result<TrDerivation, TrError> {
+) -> Result<TrDerivation, GeneralizeError> {
     let query_tree = gen_query_tree(d, query)?;
     let targets = target_leaves(query, &query_tree);
     let scopes: Vec<VarSet> = targets.iter().map(|(_, s)| s.clone()).collect();
@@ -644,7 +644,7 @@ pub fn sigma_tr(
         .map(|(i, _)| query_tree.tr_factor(*i).expect("a factor").clone())
         .collect();
     if !unmapped.is_empty() {
-        return Err(TrError::NotTransportable {
+        return Err(GeneralizeError::NotTransportable {
             input_trees,
             unmapped,
         });

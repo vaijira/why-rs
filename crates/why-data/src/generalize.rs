@@ -106,7 +106,7 @@ pub use policy::{
 /// Why a transport failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum TrError {
+pub enum GeneralizeError {
     /// Some target c-factor appears in no d-tree.
     NotTransportable {
         /// The d-trees, which show how far each input got.
@@ -126,19 +126,19 @@ pub enum TrError {
     Invalid(TransportError),
 }
 
-impl From<TransportError> for TrError {
+impl From<TransportError> for GeneralizeError {
     fn from(e: TransportError) -> Self {
         Self::Invalid(e)
     }
 }
 
-impl From<DSepError> for TrError {
+impl From<DSepError> for GeneralizeError {
     fn from(e: DSepError) -> Self {
         Self::Invalid(TransportError::Graph(e))
     }
 }
 
-impl fmt::Display for TrError {
+impl fmt::Display for GeneralizeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotTransportable { unmapped, .. } => {
@@ -155,7 +155,7 @@ impl fmt::Display for TrError {
     }
 }
 
-impl std::error::Error for TrError {
+impl std::error::Error for GeneralizeError {
     /// Wrapped errors are transparent: their message is this error's
     /// message, so the chain continues from the wrapped error's own source.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
