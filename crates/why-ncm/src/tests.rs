@@ -213,8 +213,12 @@ fn algorithm_49_agrees_on_a_markovian_effect() {
     // Every effect is identifiable without confounding (Corol. 13.1.10).
     let g = graph(&[("X", "Y")], &[]);
     let data = table(&["X", "Y"], &[0.48, 0.12, 0.12, 0.28]);
+    // With the default 256 draws per step, the MMD fit leaves P(y | x1)
+    // about ±0.04 off, enough for seed 0 to miss the 0.05 tolerance. With 512
+    // the gap stayed under 0.02 for seeds 0 to 4.
     let config = NcmConfig {
         kind: Kind::Implicit,
+        samples: 512,
         ..NcmConfig::default()
     };
     let objective = Objective::new(q(&g, "P(y_x)"), &[("X", "1"), ("Y", "1")]).unwrap();

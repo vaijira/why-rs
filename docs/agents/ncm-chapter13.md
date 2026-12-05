@@ -54,7 +54,15 @@ Facts that are easy to get wrong:
   interleave their draws and lose reproducibility; that made
   `algorithm_49_agrees_on_a_markovian_effect` fail about one run in four.
   `model::seeded` holds a crate-wide lock across seeding and
-  initialization. Route every new network through it.
+  initialization. Route every new network through it, and draw its
+  parameters inside the closure: burn 0.22 initializes `Param`s lazily, on
+  first access, so without that the draws happen at the first forward pass,
+  outside the lock. `Mlp::new` forces them. Until it did, the lock covered
+  nothing and the test kept failing about one run in several.
+- `algorithm_49_agrees_on_a_markovian_effect` trains with 512 draws per
+  step. With the default 256, the implicit model's fit leaves `P(y | x1)`
+  about ±0.04 off, and seed 0 misses the 0.05 tolerance (gap 0.059). With
+  512 the gap stayed under 0.02 for seeds 0 to 4.
 - `λ` decays geometrically from 1 to 0.001 (Sec. 13.3.3.1), and the
   learning rate to a tenth. The bow graph's min/max land near the natural
   bounds [54/256, 166/256], which Ex. 13.6's M̂4 and M̂3 attain.

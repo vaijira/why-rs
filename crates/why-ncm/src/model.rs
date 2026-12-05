@@ -65,6 +65,9 @@ impl Spec {
 static INIT: Mutex<()> = Mutex::new(());
 
 /// Seeds the backend and runs `init` while no other model initializes.
+/// `init` must draw every parameter it creates before returning, as
+/// [`Mlp::new`] does: burn's parameters are otherwise initialized lazily,
+/// outside the lock.
 pub(crate) fn seeded<T>(device: &Device, seed: u64, init: impl FnOnce() -> T) -> T {
     let _guard = INIT.lock().unwrap_or_else(PoisonError::into_inner);
     device.seed(seed);
@@ -88,10 +91,19 @@ impl Mlp {
         let mut sizes = vec![input.max(1)];
         sizes.extend(std::iter::repeat_n(hidden, depth));
         sizes.push(output);
-        let layers = sizes
+        let layers: Vec<Linear> = sizes
             .windows(2)
             .map(|w| LinearConfig::new(w[0], w[1]).init(device))
             .collect();
+        // burn initializes parameters lazily, on first access. Draw them now,
+        // inside `seeded`'s lock, not at the first forward pass, when another
+        // thread may have reseeded the backend's global RNG.
+        for l in &layers {
+            let _ = l.weight.val();
+            if let Some(b) = &l.bias {
+                let _ = b.val();
+            }
+        }
         Self { layers }
     }
 
