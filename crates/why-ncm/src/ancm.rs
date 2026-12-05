@@ -13,7 +13,7 @@ use crate::{Experiment, Kind, NcmConfig, NcmError, Rng};
 
 /// Labelled images: the generative factors `V` of each sample, and its
 /// pixels `I`, all images the same length.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ImageData {
     labels: Dataset,
     images: Vec<Vec<f32>>,
@@ -64,7 +64,7 @@ impl ImageData {
 }
 
 /// Architecture and training settings of an [`Ancm`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct AncmConfig {
     /// Width of each hidden layer, in every network.
     pub hidden: usize,

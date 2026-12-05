@@ -1,8 +1,14 @@
 [package]
 name = "why-parser"
 version = "0.1.0"
-authors = ["Jorge Perez Burgos <vaijira@gmail.com>"]
-edition = "2024"
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "Parsers for causal graph formats: dagitty and the Causal AI book's section format"
+keywords = ["causal-inference", "dagitty", "parser", "causality", "graph"]
+categories = ["parser-implementations", "science"]
 
 [dependencies]
 pest = "2.7"

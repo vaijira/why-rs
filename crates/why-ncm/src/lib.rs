@@ -191,7 +191,7 @@ pub enum Kind {
 }
 
 /// Architecture and training settings.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct NcmConfig {
     /// Explicit or implicit.
     pub kind: Kind,
@@ -248,7 +248,7 @@ impl Default for NcmConfig {
 /// regime when `intervened` is empty, else from an experiment that set the
 /// variables of `intervened`. The rows record the values they were set to,
 /// and may mix several (a randomized trial).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Experiment {
     /// The intervened variables `Z_k`.
     pub intervened: Vec<String>,

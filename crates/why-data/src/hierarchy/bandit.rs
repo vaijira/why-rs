@@ -26,7 +26,7 @@ pub struct MabUnit {
 
 /// An SCM on the MAB template, as a distribution over exogenous types.
 /// Every variable is binary.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MabScm {
     units: Vec<MabUnit>,
 }
@@ -133,7 +133,7 @@ impl MabScm {
 }
 
 /// The rewards an online run collected, one per round.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MabRun {
     /// `Y` in each round.
     pub rewards: Vec<u8>,

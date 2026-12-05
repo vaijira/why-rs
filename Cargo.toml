@@ -2,6 +2,14 @@
 resolver = "3"
 members = [ "crates/*" ]
 
+# Shared by every crate; each opts in with `<field>.workspace = true`.
+[workspace.package]
+authors = ["Jorge Perez Burgos <vaijira@gmail.com>"]
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/vaijira/why-rs"
+readme = "README.md"
+
 [profile.dev.package."*"]
 opt-level = 3
 

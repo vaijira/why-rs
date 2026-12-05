@@ -63,7 +63,7 @@ pub use linear::{
 pub use monotone::{Cgma, CtfTerm, Event, Sign, m_id, m_reduce};
 
 /// What can go wrong.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ParametricError {
     /// A graph operation failed.

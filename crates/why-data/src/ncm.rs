@@ -50,7 +50,7 @@ pub use structure::{NcmStructure, c2_components};
 pub use worlds::{Assignment, Expanded, Fix, World, expand};
 
 /// What an NCM operation can get wrong.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum NcmError {
     /// The graph is malformed or names an unknown variable.

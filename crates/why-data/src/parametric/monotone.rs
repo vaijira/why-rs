@@ -24,7 +24,7 @@ pub enum Sign {
 
 /// A causal graph with monotonicity assumptions (Def. 19.7.2) over binary
 /// variables (levels 0 and 1).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cgma {
     g: Admg,
     signs: BTreeMap<(String, String), Sign>,

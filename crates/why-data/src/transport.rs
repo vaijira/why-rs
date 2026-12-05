@@ -129,7 +129,7 @@ pub use score::{FeatureSets, ScoreTr, score_tr, transportable_feature_sets};
 const SUBSET_CAP: usize = 20;
 
 /// What can go wrong in this module.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransportError {
     /// A graph query failed: an unknown name, overlapping sets, or a cycle.
@@ -438,7 +438,7 @@ impl fmt::Display for Regime {
 /// assert!(d.is_s_admissible("1", &["Y"], &["X"]).unwrap());
 /// assert!(!d.is_s_admissible("1", &["Y"], &[]).unwrap());
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SelectionDiagram {
     graph: Admg,
     sources: Vec<(String, BTreeSet<String>)>,

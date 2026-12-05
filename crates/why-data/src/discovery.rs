@@ -77,7 +77,7 @@ pub use oracle::{AugmentedOracle, DataTests, GraphOracle, Independence, Invarian
 pub use pag::{Mark, Pag};
 
 /// What can go wrong when learning a structure.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DiscoveryError {
     /// A graph operation failed.

@@ -322,7 +322,7 @@ pub fn layer(g: &Admg, query: &[Term]) -> Result<Layer, HierarchyError> {
 /// intervened `X` split into a random half, which keeps the edges into
 /// `X`, and a fixed half `x`, which takes the edges out of it. Each random
 /// node `V` is labelled `V(a)`, with `a` the fixed nodes above it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Swig {
     labels: BTreeMap<String, Term>,
     fixed: BTreeMap<String, u8>,

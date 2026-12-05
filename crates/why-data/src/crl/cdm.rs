@@ -587,7 +587,7 @@ pub enum Regime {
 }
 
 /// What the agent assumes about `M*` (`A`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Assumptions {
     /// Nothing beyond the temporal order of `Π`.
     None,
@@ -633,7 +633,7 @@ pub struct Task {
 }
 
 /// What [`Task::run`] learned.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Learned {
     /// Why evaluating policies from `data` is valid.
     pub justification: Justification,

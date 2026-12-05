@@ -23,7 +23,7 @@ pub fn cms_holds(between_sources: &[&[&str]], with_target: &[&[&str]]) -> bool {
 
 /// The empirical scores `E_{P^i}[Y | R = r]` of one value of a
 /// representation.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LevelScores {
     /// The value `r`.
     pub level: String,
@@ -35,7 +35,7 @@ pub struct LevelScores {
 }
 
 /// The source invariance property (Def. 11.2.11) measured on data.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct InvarianceReport {
     /// The scores per value of `R`.
     pub levels: Vec<LevelScores>,

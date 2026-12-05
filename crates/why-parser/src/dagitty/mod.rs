@@ -172,7 +172,7 @@ impl FromStr for Dagitty {
 /// A dagitty document that could not be parsed.
 ///
 /// Its [`Display`](fmt::Display) output points at the offending text.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParseError {
     inner: Box<PestError<Rule>>,
 }

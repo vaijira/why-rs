@@ -610,7 +610,7 @@ type EventKey = (Domain, Vec<(String, String)>);
 /// let e = Estimand::p(Domain::source("1"), &["y"], &["x"]);
 /// assert_eq!(e.evaluate(&dists, &[("x", "0"), ("y", "1")]).unwrap(), 0.5);
 /// ```
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct EmpiricalDistributions<'a> {
     data: Vec<(Domain, &'a Dataset)>,
     cache: RefCell<HashMap<EventKey, f64>>,

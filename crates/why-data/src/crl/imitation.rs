@@ -502,7 +502,7 @@ fn code_signals(data: &Dataset, signals: &[String]) -> Result<Coded, CrlError> {
 pub type Feature<'a> = &'a dyn Fn(&[f64]) -> f64;
 
 /// The result of [`causal_mwal`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MwalSolution {
     /// `ν* = min_π max_w wᵀ G π` (Eq. 9.273). At most zero means the
     /// imitator matches or beats the expert for every reward in the class.

@@ -54,7 +54,7 @@ pub trait Invariance {
 
 /// Answers independence questions by d-separation in a causal diagram:
 /// FCI then returns exactly the PAG of the diagram's MAG (faithfulness).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GraphOracle {
     g: Admg,
 }
@@ -80,7 +80,7 @@ impl Independence for GraphOracle {
 /// in every distribution (Thm 16.2.3, rule 1). `P_i(y | w) = P_j(y | w)`
 /// holds when `y` is separated from the F-node of the pair `(i, j)` given
 /// `w` and every other F-node (Eq. 16.12).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AugmentedOracle {
     g: Admg,
     augmented: Admg,
@@ -159,7 +159,7 @@ enum Mode {
 
 /// Constraint tests on data: one data set per distribution, row weights
 /// read as frequencies.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DataTests<'a> {
     data: Vec<&'a Dataset>,
     mode: Mode,

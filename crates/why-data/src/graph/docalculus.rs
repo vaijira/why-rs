@@ -64,7 +64,7 @@ impl fmt::Display for Rule {
 }
 
 /// The outcome of testing a rule.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Applicability {
     /// Which rule was tested.
     pub rule: Rule,

@@ -226,7 +226,7 @@ pub struct Interventions {
 }
 
 /// A parsed document.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Document {
     /// Every declared variable, in declaration order.
     pub nodes: Vec<Node>,

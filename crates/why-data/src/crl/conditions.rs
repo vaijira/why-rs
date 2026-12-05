@@ -118,7 +118,7 @@ pub fn nuc(model: &Model, space: &PolicySpace) -> Result<NucReport, CrlError> {
 }
 
 /// The sequential back-door test at one stage.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SbcStage {
     /// The action `X_i`.
     pub action: String,
@@ -132,7 +132,7 @@ pub struct SbcStage {
 }
 
 /// The outcome of [`sequential_backdoor`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SbcReport {
     /// One test per stage, in stage order.
     pub stages: Vec<SbcStage>,

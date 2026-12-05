@@ -191,7 +191,7 @@ impl Unit {
 /// let p = m.probability(&q, &[("B", "1"), ("D", "1")]).unwrap();
 /// assert!((p - 54.0 / 144.0).abs() < 1e-12); // Eq. 13.58
 /// ```
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct StepNcm {
     noises: Vec<(String, Vec<String>)>,
     mechanisms: BTreeMap<String, Unit>,

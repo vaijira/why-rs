@@ -208,7 +208,7 @@ impl fmt::Display for Rule {
 }
 
 /// One d-separation test a rule needs.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Test {
     /// How the graph is written, e.g. `G_{σ_x σ_z \underline{z}}`.
     pub graph_label: String,
@@ -219,7 +219,7 @@ pub struct Test {
 }
 
 /// The outcome of testing a rule.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Applicability {
     /// Which rule was tested.
     pub rule: Rule,

@@ -42,7 +42,7 @@ pub enum VariableRole {
 /// assert_eq!(rep.constrained(), ["X4", "X5", "X6"]);
 /// assert_eq!(rep.free(), ["X7", "X8", "X9"]);
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Representation {
     names: Vec<String>,
     roles: Vec<VariableRole>,

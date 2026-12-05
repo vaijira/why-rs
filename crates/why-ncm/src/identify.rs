@@ -19,7 +19,7 @@ use crate::{Experiment, Kind, NcmConfig, NcmError, Rng};
 /// are differences, such as the average treatment effect
 /// `P(y_x) − P(y_{x'})`. Each term is pushed up or down according to the
 /// sign of its coefficient, as in Table 13.6.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Objective {
     terms: Vec<(f64, CtfQuery)>,
     values: Vec<(String, String)>,

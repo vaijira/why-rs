@@ -116,7 +116,7 @@ impl fmt::Display for Term {
 }
 
 /// What can go wrong.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum HierarchyError {
     /// A graph operation failed, or the graph has a directed cycle.

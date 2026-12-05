@@ -214,7 +214,7 @@ impl UcbPlus {
 /// It is consistent only under NUC (Eq. 9.6). Without it the pooled means
 /// stay biased until the online samples swamp the offline ones, which is
 /// the negative transfer of Experiment 9.1.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct UcbTransfer {
     /// The observational samples `D_obs`. Weights count as sample sizes.
     pub observational: Dataset,
@@ -687,14 +687,14 @@ fn owned(v: &[&str]) -> Vec<String> {
 /// the confidence set misses `M*`, the causal bounds win, as in Eq. 9.22.
 /// The initial distribution `P(s̄_1)` is pinned to the bounds' observational
 /// estimate when bounds are given.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct UcbCdm {
     /// The causal bounds of Algorithm 25, or `None` for Algorithm 24.
     pub bounds: Option<CausalBounds>,
 }
 
 /// The trace of [`UcbCdm`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CdmRun {
     /// Actions, rewards and samples, as for the bandit learners.
     pub run: OnlineRun,

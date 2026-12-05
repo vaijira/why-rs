@@ -103,7 +103,7 @@ pub use policy::{
 };
 
 /// Why a transport failed.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TrError {
     /// Some target c-factor appears in no d-tree.
@@ -176,7 +176,7 @@ impl std::error::Error for TrError {
 /// pi.set("X", &[("R", "0")], "0", 0.2);
 /// assert_eq!(pi.probability("X", "1", &[("R", "0")]), Some(0.8));
 /// ```
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct TargetPolicy {
     tables: HashMap<String, PolicyRows>,
 }
@@ -227,6 +227,15 @@ pub struct WithPolicy<'a, D> {
     dists: &'a D,
     policy: &'a TargetPolicy,
 }
+
+// Manual, so that copying the two references does not require `D: Clone`.
+impl<D> Clone for WithPolicy<'_, D> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<D> Copy for WithPolicy<'_, D> {}
 
 impl<'a, D: Distributions> WithPolicy<'a, D> {
     /// `dists` and `policy` together.

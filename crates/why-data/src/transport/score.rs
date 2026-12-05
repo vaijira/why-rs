@@ -7,7 +7,7 @@ use super::{Domain, Estimand, SelectionDiagram, TransportError, as_refs, subsets
 use crate::graph::identification::identify;
 
 /// What [`score_tr`] found for a transportable feature set.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScoreTr {
     /// `P*(y | z)` in terms of the source distributions.
     pub estimand: Estimand,
@@ -171,7 +171,7 @@ pub fn score_tr(d: &SelectionDiagram, z: &[&str], y: &str) -> Result<ScoreTr, Tr
 }
 
 /// The transportable feature sets among `features` and the maximal ones.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FeatureSets {
     /// Every transportable subset, smallest first.
     pub transportable: Vec<Vec<String>>,

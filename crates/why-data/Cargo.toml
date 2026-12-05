@@ -1,8 +1,14 @@
 [package]
 name = "why-data"
 version = "0.1.0"
-authors = ["Jorge Perez Burgos <vaijira@gmail.com>"]
-edition = "2024"
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "Causal inference from the Causal AI book: causal graphs, d-separation, do- and sigma-calculus, identification, transportability, structural learning and SCMs"
+keywords = ["causal-inference", "causality", "do-calculus", "scm", "identification"]
+categories = ["science", "algorithms", "mathematics"]
 
 [dependencies]
 petgraph = "0.8"

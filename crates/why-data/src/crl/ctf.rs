@@ -289,7 +289,7 @@ impl CtfRun {
 ///
 /// A pair `(x′, x)` never explored has no estimate and is skipped. If no
 /// arm was explored after `x′`, the first arm is played.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CtfRct {
     /// The number of exploration episodes `N`.
     pub trials: usize,
@@ -372,7 +372,7 @@ fn arm_index(arms: &[String], a: &str) -> Result<usize, CrlError> {
 /// `O(K sqrt(T log T))` against the optimal counterfactual policy
 /// (Thm 9.4.4), while any interventional learner can be stuck at linear
 /// regret (Cor. 9.4.5).
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CtfUcb;
 
 impl CtfUcb {
@@ -464,7 +464,7 @@ pub struct CtfMdp {
 
 /// The variables of one stage of an MDP environment, for
 /// [`CtfMdp::from_stage_model`].
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StageVars<'a> {
     /// The current state `S_i`.
     pub state: &'a str,
@@ -840,7 +840,7 @@ pub trait CtfMdpEnvironment {
 /// the counterfactual submodel exactly for binary rewards, except for any
 /// dependence between `Y_i` and `S_{i+1}` given `(s, x′, x)`, which no
 /// expected total reward can see.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CtfMdpSimulator {
     mdp: CtfMdp,
     current: Option<(usize, usize)>,
@@ -942,7 +942,7 @@ impl UcbviRun {
 ///
 /// With `use_intent = false` it is plain UCBVI over `(s, x)`, which by
 /// Cor. 9.4.7 can suffer linear regret against the counterfactual optimum.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CtfUcbvi {
     /// The error probability `δ`.
     pub delta: f64,

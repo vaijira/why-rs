@@ -316,7 +316,7 @@ type Key = Vec<u32>;
 /// let m = estimate(&fair, &sfm, "a", "b").unwrap();
 /// assert_eq!((m.de_sym, m.ie_sym, m.se), (0.0, 0.0, 0.0));
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CausalIf {
     /// SFM projection; `sfm.y` is the outcome transported.
     pub sfm: Sfm,

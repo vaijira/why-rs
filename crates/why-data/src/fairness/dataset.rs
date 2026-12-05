@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use super::FairnessError;
 
 /// One column, interned: `levels[codes[i]]` is the value in row `i`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Column {
     pub(crate) levels: Vec<String>,
     pub(crate) codes: Vec<u32>,
@@ -24,7 +24,7 @@ pub(crate) struct Column {
 /// assert_eq!(data.len(), 2);
 /// assert_eq!(data.levels("x").unwrap(), ["a", "b"]);
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Dataset {
     names: Vec<String>,
     columns: Vec<Column>,

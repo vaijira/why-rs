@@ -292,7 +292,7 @@ pub fn md_markov_equivalent(
 /// pair's F-node and, across domains, the pair's S-node, given `w` and
 /// every other F- and S-node (Eq. 17.7 with the separating sets of
 /// Alg. 63). Those nodes are constant across the two distributions.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelectionOracle {
     g: Admg,
     augmented: Admg,

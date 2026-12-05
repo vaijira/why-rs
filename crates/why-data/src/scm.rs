@@ -1056,7 +1056,7 @@ impl<'a> WorldRef<'a> {
 }
 
 /// A joint distribution: one probability per assignment of its columns.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ProbabilityTable {
     /// The tabulated variables, in column order.
     pub columns: Vec<String>,

@@ -287,7 +287,7 @@ impl fmt::Display for QTable {
 }
 
 /// The result of [`dp`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Evaluation {
     /// The estimate of `E_π[R(Y)]`.
     pub value: f64,
@@ -296,7 +296,7 @@ pub struct Evaluation {
 }
 
 /// The result of [`optimize`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
     /// The best deterministic policy found.
     pub policy: TabularPolicy,

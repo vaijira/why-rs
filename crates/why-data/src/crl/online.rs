@@ -8,7 +8,7 @@ use super::{CrlError, Dataset, Deterministic, Environment, Plan, PolicySpace, Re
 use crate::fairness::SplitMix64;
 
 /// The trace of an online learner.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct OnlineRun {
     /// The actions taken in each episode, in stage order.
     pub actions: Vec<Vec<String>>,
@@ -79,7 +79,7 @@ pub(super) fn positions(
 /// The exploration data satisfy NUC (Lemma 8.2.3), so the commitment is
 /// [`optimize`] on them, which is DP (Thm 8.2.2) over `Π`. Histories that
 /// exploration never reached fall back to the uniform rule.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rct {
     /// The number of exploration episodes `N`.
     pub trials: usize,
@@ -166,7 +166,7 @@ pub(super) fn finish(
 /// with `UCB = ∞` for an arm not yet played (footnote 13). The width is
 /// therefore `sqrt(2 ln t / N_{t−1}(x))`. The regret bound of Thm 8.2.5
 /// assumes rewards in `[0, 1]`.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Ucb;
 
 impl Ucb {

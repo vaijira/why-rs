@@ -7,7 +7,7 @@ use super::{Domain, Estimand, SelectionDiagram, TransportError, as_refs, subsets
 use crate::graph::dseparation::Admg;
 
 /// A transport formula from one of the graphical scenarios of Sec. 11.3.1.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScenarioFormula {
     /// The separating set `Z ⊆ W` the theorem needs.
     pub z: Vec<String>,

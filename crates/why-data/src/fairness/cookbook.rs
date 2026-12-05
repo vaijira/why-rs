@@ -176,7 +176,7 @@ impl fmt::Display for Verdict {
 ///     .unwrap();
 /// assert_eq!(report.indirect, Verdict::Permitted);
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Cookbook {
     /// SFM projection, with `sfm.y` the outcome audited.
     pub sfm: Sfm,

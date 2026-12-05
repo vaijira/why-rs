@@ -59,7 +59,7 @@ pub enum Constraints {
 /// let m = estimate(&data, &sfm.with_outcome("y_fair"), "a", "b").unwrap();
 /// assert_eq!((m.de_sym, m.ie_sym, m.se, m.tv), (0.0, 0.0, 0.0, 0.0));
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FairPredictor {
     sfm: Sfm,
     table: HashMap<(String, Vec<String>, Vec<String>), f64>,

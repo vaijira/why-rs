@@ -1,9 +1,14 @@
 [package]
 name = "why-ncm"
 version = "0.1.0"
-authors = ["Jorge Perez Burgos <vaijira@gmail.com>"]
-edition = "2024"
-description = "Neural causal models (chapter 13 of the Causal AI book), trained with burn"
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "Neural causal models trained with burn: NeuralID, image counterfactuals and neural abstractions (chapters 13-15 of the Causal AI book)"
+keywords = ["causal-inference", "causality", "neural-network", "counterfactual", "burn"]
+categories = ["science", "algorithms"]
 
 [dependencies]
 why-data = { path = "../why-data" }

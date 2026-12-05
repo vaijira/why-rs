@@ -125,7 +125,7 @@ impl fmt::Display for Blocker {
 }
 
 /// A path between two variables, and whether `Z` blocks it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Path {
     /// The variables along the path, endpoints included.
     pub nodes: Vec<String>,
@@ -189,10 +189,69 @@ struct Incident {
 
 /// An acyclic directed mixed graph — a causal diagram that may have unobserved
 /// common causes.
+///
+/// Two graphs are equal when they have the same variables and the same edges,
+/// whatever order those were added in. A bidirected edge has no direction, so
+/// `X <-> Y` equals `Y <-> X`; adding an edge twice does not change the graph.
+///
+/// ```
+/// use why_data::graph::dseparation::{Admg, EdgeKind};
+///
+/// let mut a = Admg::new();
+/// a.directed("X", "Y");
+/// a.bidirected("X", "Y");
+///
+/// let b: Admg = [("Y", "X", EdgeKind::Bidirected), ("X", "Y", EdgeKind::Directed)]
+///     .into_iter()
+///     .collect();
+/// assert_eq!(a, b);
+/// assert_eq!(a.edges().collect::<Admg>(), a);
+/// ```
 #[derive(Clone, Debug, Default)]
 pub struct Admg {
     graph: DiGraph<String, EdgeKind>,
     index: HashMap<String, NodeIndex>,
+}
+
+impl Admg {
+    /// The edge set, with bidirected endpoints in a fixed order.
+    fn edge_set(&self) -> HashSet<(&str, &str, EdgeKind)> {
+        self.edges()
+            .map(|(a, b, kind)| match kind {
+                EdgeKind::Bidirected if b < a => (b, a, kind),
+                _ => (a, b, kind),
+            })
+            .collect()
+    }
+}
+
+impl PartialEq for Admg {
+    fn eq(&self, other: &Self) -> bool {
+        self.index.len() == other.index.len()
+            && self.index.keys().all(|v| other.index.contains_key(v))
+            && self.edge_set() == other.edge_set()
+    }
+}
+
+impl Eq for Admg {}
+
+impl<'a> Extend<(&'a str, &'a str, EdgeKind)> for Admg {
+    /// Adds each edge with [`Admg::add_edge`], creating endpoints as needed.
+    fn extend<I: IntoIterator<Item = (&'a str, &'a str, EdgeKind)>>(&mut self, edges: I) {
+        for (from, to, kind) in edges {
+            self.add_edge(from, to, kind);
+        }
+    }
+}
+
+impl<'a> FromIterator<(&'a str, &'a str, EdgeKind)> for Admg {
+    /// The graph with these edges and their endpoints, and no other
+    /// variables.
+    fn from_iter<I: IntoIterator<Item = (&'a str, &'a str, EdgeKind)>>(edges: I) -> Self {
+        let mut g = Self::new();
+        g.extend(edges);
+        g
+    }
 }
 
 impl Admg {
@@ -1096,5 +1155,29 @@ mod tests {
             g.is_d_separated(&[], &["W"], &[]).unwrap_err(),
             DSepError::Empty("X")
         );
+    }
+
+    #[test]
+    fn equality_ignores_order_but_not_structure() {
+        let edges = [("X", "Y", EdgeKind::Directed), ("Y", "Z", EdgeKind::Bidirected)];
+        let a: Admg = edges.into_iter().collect();
+        let b: Admg = edges.into_iter().rev().collect();
+        assert_eq!(a, b);
+
+        let mut dup = a.clone();
+        dup.directed("X", "Y");
+        assert_eq!(a, dup, "a repeated edge is the same edge");
+
+        let reversed: Admg =
+            [("Y", "X", EdgeKind::Directed), ("Y", "Z", EdgeKind::Bidirected)].into_iter().collect();
+        assert_ne!(a, reversed);
+
+        let mut isolated = a.clone();
+        isolated.add_node("W");
+        assert_ne!(a, isolated);
+
+        let kind: Admg =
+            [("X", "Y", EdgeKind::Bidirected), ("Y", "Z", EdgeKind::Bidirected)].into_iter().collect();
+        assert_ne!(a, kind);
     }
 }

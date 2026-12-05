@@ -10,7 +10,7 @@ use super::PolicySpace;
 ///
 /// Values are strings, matching [`super::Dataset`]. In an SCM a boolean
 /// renders as `0`/`1`.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct State<'a> {
     pairs: &'a [(&'a str, &'a str)],
 }
@@ -95,6 +95,7 @@ impl<P: Policy + ?Sized> Policy for &P {
 /// let s = [("S1", "1")];
 /// assert_eq!(pi.probability("X2", &State::new(&s), "0"), 1.0);
 /// ```
+#[derive(Clone, Copy)]
 pub struct Deterministic<F>(pub F);
 
 impl<F> Policy for Deterministic<F>
@@ -113,6 +114,7 @@ impl<F> fmt::Debug for Deterministic<F> {
 }
 
 /// A stochastic policy from a closure `(action, state, value) ↦ probability`.
+#[derive(Clone, Copy)]
 pub struct Stochastic<F>(pub F);
 
 impl<F> Policy for Stochastic<F>
@@ -132,7 +134,7 @@ impl<F> fmt::Debug for Stochastic<F> {
 
 /// `π_UNIF`: every action uniform over its domain, ignoring the state
 /// (Eq. 8.82).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Uniform {
     domains: HashMap<String, Vec<String>>,
 }

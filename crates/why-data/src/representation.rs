@@ -82,7 +82,7 @@ use crate::discovery::subsets;
 use crate::graph::dseparation::{Admg, DSepError, EdgeKind};
 
 /// What can go wrong.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RepresentationError {
     /// A graph operation failed or named an unknown variable.
