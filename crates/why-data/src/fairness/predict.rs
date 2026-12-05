@@ -51,13 +51,13 @@ pub enum Constraints {
 /// let csv = "x,z,w,y\n\
 ///            a,0,0,0\na,0,1,1\na,1,0,0\na,1,1,1\na,1,1,0\n\
 ///            b,0,0,1\nb,0,1,1\nb,1,1,1\nb,1,0,0\nb,0,0,0\n";
-/// let data = Dataset::from_csv(csv).unwrap();
+/// let data = Dataset::from_csv(csv)?;
 /// let sfm = Sfm::new("x", ["z"], ["w"], "y");
-/// let fair = FairPredictor::fit(&data, &sfm, "a", "b", Constraints::Causal(BusinessNecessity::NONE))
-///     .unwrap();
-/// let data = fair.with_predictions(&data, "y_fair").unwrap();
-/// let m = estimate(&data, &sfm.with_outcome("y_fair"), "a", "b").unwrap();
+/// let fair = FairPredictor::fit(&data, &sfm, "a", "b", Constraints::Causal(BusinessNecessity::NONE))?;
+/// let data = fair.with_predictions(&data, "y_fair")?;
+/// let m = estimate(&data, &sfm.with_outcome("y_fair"), "a", "b")?;
 /// assert_eq!((m.de_sym, m.ie_sym, m.se, m.tv), (0.0, 0.0, 0.0, 0.0));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct FairPredictor {
@@ -72,6 +72,19 @@ pub struct FairPredictor {
 
 impl FairPredictor {
     /// Fits the predictor on the rows with `X ∈ {x0, x1}`.
+    ///
+    /// # Errors
+    ///
+    /// [`FairnessError::UnknownColumn`] if a column of the SFM is missing,
+    /// [`FairnessError::OverlappingRoles`] if a column has two roles,
+    /// [`FairnessError::UnknownLevel`] or [`FairnessError::IdenticalContrast`]
+    /// if `x0` and `x1` are not two distinct levels of `X`,
+    /// [`FairnessError::NonNumericOutcome`] for a non-numeric `Y`, and
+    /// [`FairnessError::EmptyGroup`] if `x0` or `x1` has no positively
+    /// weighted row. With constraints,
+    /// [`FairnessError::Positivity`] as in
+    /// [`estimate`](fn@crate::fairness::estimate), and
+    /// [`FairnessError::InvalidInput`] if the constraints are inconsistent.
     pub fn fit(
         data: &Dataset,
         sfm: &Sfm,
@@ -214,8 +227,13 @@ impl FairPredictor {
     }
 
     /// Predictions for every row of `data`, which must have the SFM's `X`,
-    /// `Z` and `W` columns. A row whose `(x, z, w)` was not seen in training
-    /// is an error.
+    /// `Z` and `W` columns.
+    ///
+    /// # Errors
+    ///
+    /// [`FairnessError::UnknownColumn`] if `data` lacks one of those columns,
+    /// and [`FairnessError::UnseenCell`] for a row whose `(x, z, w)` was not
+    /// seen in training.
     pub fn predict(&self, data: &Dataset) -> Result<Vec<f64>, FairnessError> {
         let xcol = data.column(&self.sfm.x)?;
         let zcols = named_columns(data, &self.sfm.z)?;
@@ -247,6 +265,11 @@ impl FairPredictor {
     }
 
     /// `data` with the predictions appended as a new column.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`FairPredictor::predict`], and
+    /// [`FairnessError::DuplicateColumn`] if `column` is taken.
     pub fn with_predictions(&self, data: &Dataset, column: &str) -> Result<Dataset, FairnessError> {
         let values = self.predict(data)?;
         data.clone()

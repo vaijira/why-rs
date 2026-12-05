@@ -245,8 +245,9 @@ pub fn minimal_intervention_sets(
 /// g.directed("X1", "X2");
 /// g.directed("X2", "Y");
 /// g.bidirected("X2", "Y");
-/// let sets = pomis(&g, &["X1", "X2"], "Y").unwrap();
+/// let sets = pomis(&g, &["X1", "X2"], "Y")?;
 /// assert_eq!(sets, [vec!["X1".to_string()], vec!["X2".to_string()]]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

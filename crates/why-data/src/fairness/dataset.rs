@@ -20,9 +20,10 @@ pub(crate) struct Column {
 /// ```
 /// use why_data::fairness::Dataset;
 ///
-/// let data = Dataset::from_csv("x,y\na,1\nb,0\n").unwrap();
+/// let data = Dataset::from_csv("x,y\na,1\nb,0\n")?;
 /// assert_eq!(data.len(), 2);
 /// assert_eq!(data.levels("x").unwrap(), ["a", "b"]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dataset {
@@ -34,6 +35,12 @@ pub struct Dataset {
 
 impl Dataset {
     /// Builds a table from a header and records of string-like fields.
+    ///
+    /// # Errors
+    ///
+    /// [`FairnessError::DuplicateColumn`] if two header names are equal, and
+    /// [`FairnessError::RaggedRow`] if a record's length differs from the
+    /// header's.
     pub fn from_records<H, R, F, S>(header: H, records: R) -> Result<Self, FairnessError>
     where
         H: IntoIterator,
@@ -97,6 +104,12 @@ impl Dataset {
     ///
     /// Supports RFC 4180 quoting (`"a,b"`, `"say ""hi"""`), CRLF line endings
     /// and blank lines. Unquoted fields are trimmed.
+    ///
+    /// # Errors
+    ///
+    /// [`FairnessError::Csv`] for text with no header, an unterminated
+    /// quoted field or text after a closing quote, and the errors of
+    /// [`Dataset::from_records`].
     pub fn from_csv(text: &str) -> Result<Self, FairnessError> {
         let mut records = parse_csv(text)?.into_iter();
         let header = records.next().ok_or(FairnessError::Csv {
@@ -108,6 +121,11 @@ impl Dataset {
 
     /// Attaches one non-negative weight per row, e.g. frequency counts or
     /// survey weights. Every estimate then uses weighted proportions.
+    ///
+    /// # Errors
+    ///
+    /// [`FairnessError::InvalidWeights`] if there is not one weight per row,
+    /// or a weight is negative or not finite.
     pub fn with_weights(mut self, weights: Vec<f64>) -> Result<Self, FairnessError> {
         if weights.len() != self.len {
             return Err(FairnessError::InvalidWeights(format!(
@@ -148,8 +166,13 @@ impl Dataset {
             .map(|i| self.columns[i].levels.as_slice())
     }
 
-    /// Returns a copy with one more column. Errors if the name is taken or
-    /// the number of values differs from the number of rows.
+    /// Returns a copy with one more column.
+    ///
+    /// # Errors
+    ///
+    /// [`FairnessError::DuplicateColumn`] if the name is taken, and
+    /// [`FairnessError::InvalidInput`] if the number of values differs from
+    /// the number of rows.
     pub fn with_column<I>(mut self, name: impl Into<String>, values: I) -> Result<Self, FairnessError>
     where
         I: IntoIterator,

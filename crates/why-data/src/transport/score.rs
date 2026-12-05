@@ -42,9 +42,10 @@ pub struct ScoreTr {
 /// // Covariate shift: S → X → Y, so E[Y | x] transports as is.
 /// let mut g = Admg::new();
 /// g.directed("X", "Y");
-/// let d = SelectionDiagram::new(g).with_source("1", &["X"]).unwrap();
-/// let s = score_tr(&d, &["X"], "Y").unwrap();
+/// let d = SelectionDiagram::new(g).with_source("1", &["X"])?;
+/// let s = score_tr(&d, &["X"], "Y")?;
 /// assert_eq!(s.estimand.to_string(), "P^1(y | x)");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

@@ -209,9 +209,10 @@ pub fn ancestor_set(g: &Admg, query: &[Term]) -> Result<BTreeSet<Term>, Hierarch
 /// let mut g = Admg::new();
 /// g.directed("X", "Z");
 /// g.directed("X", "Y");
-/// let crs = reachability_set(&g, &[Term::new("Z", &[("X", 1)]), Term::new("Y", &[("X", 0)])]).unwrap();
+/// let crs = reachability_set(&g, &[Term::new("Z", &[("X", 1)]), Term::new("Y", &[("X", 0)])])?;
 /// let shown: Vec<String> = crs.iter().map(ToString::to_string).collect();
 /// assert_eq!(shown, ["X", "Y_{X=0}", "Y_{X=1}", "Z_{X=0}", "Z_{X=1}"]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors
@@ -280,12 +281,13 @@ pub fn reachability_set(g: &Admg, query: &[Term]) -> Result<BTreeSet<Term>, Hier
 ///     g.directed(a, b);
 /// }
 /// let nde = [Term::new("Y", &[("X", 0), ("Z", 1)]), Term::new("Z", &[("X", 1)])];
-/// assert_eq!(layer(&g, &nde).unwrap(), Layer::L25);
+/// assert_eq!(layer(&g, &nde)?, Layer::L25);
 /// let ett = [Term::new("Y", &[("X", 1)]), Term::natural("X")];
-/// assert_eq!(layer(&g, &ett).unwrap(), Layer::L225);
+/// assert_eq!(layer(&g, &ett)?, Layer::L225);
 /// // The probability of sufficiency needs Y twice: L3.
 /// let ps = [Term::new("Y", &[("X", 1)]), Term::natural("X"), Term::natural("Y")];
-/// assert_eq!(layer(&g, &ps).unwrap(), Layer::L3);
+/// assert_eq!(layer(&g, &ps)?, Layer::L3);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors
@@ -339,9 +341,10 @@ pub struct Swig {
 /// let mut g = Admg::new();
 /// g.directed("X", "Z");
 /// g.directed("Z", "Y");
-/// let s = swig(&g, &[("X", 1), ("Z", 0)]).unwrap();
+/// let s = swig(&g, &[("X", 1), ("Z", 0)])?;
 /// assert_eq!(s.label("Z").unwrap(), &Term::new("Z", &[("X", 1)]));
 /// assert_eq!(s.label("Y").unwrap(), &Term::new("Y", &[("Z", 0)]));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

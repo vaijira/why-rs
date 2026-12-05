@@ -6,7 +6,9 @@
     warnings
 )]
 
-//! WASM app to show causal information
+//! The why-rs web app: a WASM front end, built with `dominator`, that
+//! draws a causal diagram and its variables. [`main_js`] is the entry point
+//! the generated JavaScript calls on load.
 
 mod app;
 mod bounds;

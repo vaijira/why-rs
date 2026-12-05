@@ -64,8 +64,9 @@ impl Eci {
 ///     Eci::new(&["Y"], &["FX"], &["X", "U"]),
 ///     Eci::new(&["Y"], &["Z"], &["X", "U", "FX"]),
 /// ];
-/// let g = ag_construct(&["Z", "X", "Y"], &["U"], &[("FX", "X")], &ecis).unwrap();
+/// let g = ag_construct(&["Z", "X", "Y"], &["U"], &[("FX", "X")], &ecis)?;
 /// assert_eq!(g.edges(), ["FX --> X", "U --> X", "U --> Y", "X --> Y", "X <-- Z"]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

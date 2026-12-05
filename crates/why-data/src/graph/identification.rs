@@ -20,8 +20,9 @@
 //! g.directed("Z", "Y");
 //! g.directed("X", "Y");
 //!
-//! let estimand = identify(&g, &["X"], &["Y"]).unwrap();
+//! let estimand = identify(&g, &["X"], &["Y"])?;
 //! assert_eq!(estimand.to_string(), "sum_{z} P(y | z, x) P(z)");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};

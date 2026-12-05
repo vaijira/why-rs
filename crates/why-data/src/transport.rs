@@ -444,9 +444,10 @@ impl fmt::Display for Regime {
 /// let mut g = Admg::new();
 /// g.directed("X", "Z");
 /// g.directed("Z", "Y");
-/// let d = SelectionDiagram::new(g).with_source("1", &["X"]).unwrap();
-/// assert!(d.is_s_admissible("1", &["Y"], &["X"]).unwrap());
-/// assert!(!d.is_s_admissible("1", &["Y"], &[]).unwrap());
+/// let d = SelectionDiagram::new(g).with_source("1", &["X"])?;
+/// assert!(d.is_s_admissible("1", &["Y"], &["X"])?);
+/// assert!(!d.is_s_admissible("1", &["Y"], &[])?);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectionDiagram {

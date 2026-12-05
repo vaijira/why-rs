@@ -28,6 +28,15 @@ use super::{Dataset, FairnessError};
 /// had no unobserved confounding with `Y` given `(X, Z, W)`, i.e. the SFM
 /// extended with `D` (Fig. 6.27). Every `(x, z, w)` cell must contain both
 /// decisions. `Y` is `sfm.y` and must be numeric.
+///
+/// # Errors
+///
+/// [`FairnessError::UnknownColumn`] if `decision` or a column of the SFM is
+/// missing, [`FairnessError::UnknownLevel`] or
+/// [`FairnessError::IdenticalContrast`] if `d0` and `d1` are not two distinct
+/// levels of `decision`, [`FairnessError::NonNumericOutcome`] for a
+/// non-numeric `Y`, and [`FairnessError::Positivity`] if an `(x, z, w)` cell
+/// lacks one of the decisions.
 pub fn estimate_benefit(
     data: &Dataset,
     sfm: &Sfm,
@@ -288,6 +297,15 @@ fn finish(
 ///
 /// `benefit` holds one `Δ` per row of `data`. `X` (column `x`, levels `x0`,
 /// `x1`) is only used to report the group rates.
+///
+/// # Errors
+///
+/// [`FairnessError::InvalidInput`] if `benefit` does not have one finite
+/// value per row or `budget` is outside `[0, 1]`,
+/// [`FairnessError::UnknownColumn`] if `x` is missing,
+/// [`FairnessError::UnknownLevel`] or [`FairnessError::IdenticalContrast`]
+/// if `x0` and `x1` are not two distinct levels of `X`, and [`FairnessError::EmptyGroup`] if
+/// `x0` or `x1` has no positively weighted row.
 pub fn benefit_fairness(
     data: &Dataset,
     x: &str,
@@ -318,6 +336,17 @@ pub fn benefit_fairness(
 /// Eq. 6.494 writes the objective with the conditional means
 /// `E[Δ | Δ > δ, x]`. This maximises the total benefit `E[Δ · d]` instead,
 /// the quantity Prop. 6.1.41 and Algorithm 17 optimise.
+///
+/// # Errors
+///
+/// [`FairnessError::InvalidInput`] if `benefit` does not have one finite
+/// value per row or `budget` is outside `[0, 1]`,
+/// [`FairnessError::UnknownColumn`] if `x` is missing,
+/// [`FairnessError::UnknownLevel`] or [`FairnessError::IdenticalContrast`]
+/// if `x0` and `x1` are not two distinct levels of `X`, [`FairnessError::InvalidInput`] if
+/// `max_disparity` is negative or a row has `X` outside `{x0, x1}`, and
+/// [`FairnessError::EmptyGroup`] if `x0` or `x1` has no positively weighted
+/// row.
 pub fn utilitarian_benefit_fairness(
     data: &Dataset,
     x: &str,

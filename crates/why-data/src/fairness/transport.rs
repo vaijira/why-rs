@@ -310,11 +310,12 @@ type Key = Vec<u32>;
 /// let csv = "x,z,w,y\n\
 ///            a,0,0,0\na,0,1,1\na,1,0,0\na,1,1,1\na,1,1,0\n\
 ///            b,0,0,1\nb,0,1,1\nb,1,1,1\nb,1,0,0\nb,0,0,0\n";
-/// let data = Dataset::from_csv(csv).unwrap();
+/// let data = Dataset::from_csv(csv)?;
 /// let sfm = Sfm::new("x", ["z"], ["w"], "y");
-/// let fair = CausalIf::new(sfm.clone(), "a", "b").transform(&data).unwrap();
-/// let m = estimate(&fair, &sfm, "a", "b").unwrap();
+/// let fair = CausalIf::new(sfm.clone(), "a", "b").transform(&data)?;
+/// let m = estimate(&fair, &sfm, "a", "b")?;
 /// assert_eq!((m.de_sym, m.ie_sym, m.se), (0.0, 0.0, 0.0));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CausalIf {
@@ -459,6 +460,18 @@ impl CausalIf {
     /// The exact transformed distribution as a weighted table with columns
     /// `X, Z…, W…, Y`. Rows with `X ∉ {x0, x1}` are dropped, and identical
     /// rows are merged.
+    ///
+    /// # Errors
+    ///
+    /// [`FairnessError::UnknownColumn`] if a column of the SFM is missing,
+    /// [`FairnessError::UnknownLevel`] or [`FairnessError::IdenticalContrast`]
+    /// if `x0` and `x1` are not two distinct levels of `X`,
+    /// [`FairnessError::NonNumericOutcome`] for a non-numeric `Y`,
+    /// [`FairnessError::EmptyGroup`] if `x0` or `x1` has no positively
+    /// weighted row, and [`FairnessError::Positivity`] if a stratum the
+    /// transport maps to has no `x1` rows (or no `x0` rows for `W` under
+    /// business necessity). [`FairnessError::DuplicateColumn`] if the SFM
+    /// gives a column two roles.
     pub fn transform(&self, data: &Dataset) -> Result<Dataset, FairnessError> {
         let fit = self.fit(data)?;
         let mut out: BTreeMap<(usize, Key, Key, Key), f64> = BTreeMap::new();
@@ -502,6 +515,17 @@ impl CausalIf {
     /// One draw of the stochastic transport per row. Returns all of
     /// `data`'s columns and rows, with `Z`, `W` and `Y` replaced on the `x0`
     /// rows. Weights are kept.
+    ///
+    /// # Errors
+    ///
+    /// [`FairnessError::UnknownColumn`] if a column of the SFM is missing,
+    /// [`FairnessError::UnknownLevel`] or [`FairnessError::IdenticalContrast`]
+    /// if `x0` and `x1` are not two distinct levels of `X`,
+    /// [`FairnessError::NonNumericOutcome`] for a non-numeric `Y`,
+    /// [`FairnessError::EmptyGroup`] if `x0` or `x1` has no positively
+    /// weighted row, and [`FairnessError::Positivity`] if a stratum the
+    /// transport maps to has no `x1` rows (or no `x0` rows for `W` under
+    /// business necessity).
     pub fn transform_sampled(&self, data: &Dataset, seed: u64) -> Result<Dataset, FairnessError> {
         let fit = self.fit(data)?;
         let mut rng = SplitMix64::new(seed);

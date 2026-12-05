@@ -48,16 +48,17 @@
 //!
 //! // The effect of treatment on the treated, identifiable here although
 //! // X and Y are confounded.
-//! let q = CtfQuery::parse(&g, "P(y_x | x')").unwrap();
-//! let d = ctf_infer(&g, &q, &[Input::observational()]).unwrap();
+//! let q = CtfQuery::parse(&g, "P(y_x | x')")?;
+//! let d = ctf_infer(&g, &q, &[Input::observational()])?;
 //! assert_eq!(d.estimand.to_string(), "sum_{m} P(m | x) P(y | x', m)");
 //!
 //! // With an unobserved common cause it is not, in the plain bow arc.
 //! let mut bow = Admg::new();
 //! bow.directed("X", "Y");
 //! bow.bidirected("X", "Y");
-//! let q = CtfQuery::parse(&bow, "P(y_x | x')").unwrap();
+//! let q = CtfQuery::parse(&bow, "P(y_x | x')")?;
 //! assert!(ctf_infer(&bow, &q, &[Input::observational()]).is_err());
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
 //! # Values

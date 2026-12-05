@@ -92,11 +92,12 @@ fn fnodes(targets: &[BTreeMap<String, String>], unique: bool) -> Vec<FNode> {
 /// let mut g = Admg::new();
 /// g.directed("X", "Z");
 /// g.directed("Z", "Y");
-/// let (_, f) = augment(&g, &[&[], &["X"], &["Z"], &["X", "Z"]], false).unwrap();
+/// let (_, f) = augment(&g, &[&[], &["X"], &["Z"], &["X", "Z"]], false)?;
 /// let ks: Vec<String> = f.iter().map(|f| f.targets.join("")).collect();
 /// assert_eq!(ks, ["X", "Z", "XZ", "XZ", "Z", "X"]);
-/// let (_, f) = augment(&g, &[&[], &["X"], &["Z"], &["X", "Z"]], true).unwrap();
+/// let (_, f) = augment(&g, &[&[], &["X"], &["Z"], &["X", "Z"]], true)?;
 /// assert_eq!(f.len(), 3);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors
@@ -162,8 +163,9 @@ pub fn i_markov_equivalent(
 /// g1.bidirected("X", "Y");
 /// let mut g2 = Admg::new();
 /// g2.directed("Y", "X");
-/// assert!(psi_markov_equivalent(&g1, &[&[], &["X"]], &g2, &[&[], &["X", "Y"]]).unwrap());
-/// assert!(!i_markov_equivalent(&g1, &g2, &[&[], &["X"]]).unwrap());
+/// assert!(psi_markov_equivalent(&g1, &[&[], &["X"]], &g2, &[&[], &["X", "Y"]])?);
+/// assert!(!i_markov_equivalent(&g1, &g2, &[&[], &["X"]])?);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

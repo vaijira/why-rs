@@ -228,9 +228,10 @@ fn build(
 /// g.directed("X", "Y");
 /// g.directed("Y", "Z");
 /// let s: [(usize, usize, &[&str]); 1] = [(0, 1, &["X"])];
-/// let (_, f, sn) = augment_selection(&g, &s, &[(0, &["Z"], true), (1, &["Y"], true)]).unwrap();
+/// let (_, f, sn) = augment_selection(&g, &s, &[(0, &["Z"], true), (1, &["Y"], true)])?;
 /// assert_eq!(f[0].targets, ["Y", "Z"]);
 /// assert_eq!(sn[0].targets, ["X", "Y", "Z"]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors
@@ -551,12 +552,13 @@ pub fn md_fci(
 /// g.directed("Z", "Y");
 /// let s: [(usize, usize, &[&str]); 1] = [(0, 1, &["X"])];
 /// let setup: [(usize, &[&str], bool); 3] = [(0, &[], true), (1, &["Y"], true), (1, &["Z"], true)];
-/// let mut oracle = SelectionOracle::new(g, &s, &setup).unwrap();
-/// let pdag = md_pc(&["X", "Y", "Z"], &setup, &mut oracle).unwrap();
+/// let mut oracle = SelectionOracle::new(g, &s, &setup)?;
+/// let pdag = md_pc(&["X", "Y", "Z"], &setup, &mut oracle)?;
 /// assert_eq!(
 ///     pdag.edges(),
 ///     ["F1 --> Y", "F2 --> Z", "F3 --> Y", "F3 --> Z", "S12 --> X", "X --> Z", "Y <-- Z"]
 /// );
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

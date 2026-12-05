@@ -215,7 +215,7 @@ impl Cgma {
     /// g.directed("Z", "X");
     /// g.directed("X", "Y");
     /// g.bidirected("X", "Y");
-    /// let cgma = Cgma::new(&g, &[("Z", "X", Sign::Positive)]).unwrap();
+    /// let cgma = Cgma::new(&g, &[("Z", "X", Sign::Positive)])?;
     /// let t = |var: &str, pa: &[(&str, u8)], value: u8| CtfTerm {
     ///     var: var.into(),
     ///     parents: pa.iter().map(|(k, v)| ((*k).to_string(), *v)).collect::<BTreeMap<_, _>>(),
@@ -223,10 +223,11 @@ impl Cgma {
     /// };
     /// let factor = [t("Y", &[("X", 1)], 1), t("X", &[("Z", 0)], 0), t("X", &[("Z", 1)], 1)];
     /// // The difference rule keeps X = 1, the value Y's subscript uses.
-    /// let reduced = cgma.m_reduce(&factor).unwrap();
+    /// let reduced = cgma.m_reduce(&factor)?;
     /// assert_eq!(reduced.len(), 2);
     /// assert_eq!(reduced[0].1, vec![t("X", &[("Z", 1)], 1), t("Y", &[("X", 1)], 1)]);
     /// assert_eq!(reduced[1].0, -1.0);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///
     /// # Errors
@@ -558,15 +559,14 @@ impl Cgma {
     /// g.directed("Z", "X");
     /// g.directed("X", "Y");
     /// g.bidirected("X", "Y");
-    /// let cgma = Cgma::new(&g, &[("Z", "X", Sign::Positive)]).unwrap();
+    /// let cgma = Cgma::new(&g, &[("Z", "X", Sign::Positive)])?;
     /// let rows = [["0", "0", "0"], ["0", "1", "1"], ["1", "1", "1"], ["1", "0", "0"]];
-    /// let p = Dataset::from_records(["Z", "X", "Y"], rows)
-    ///     .unwrap()
-    ///     .with_weights(vec![0.4, 0.1, 0.35, 0.15])
-    ///     .unwrap();
+    /// let p = Dataset::from_records(["Z", "X", "Y"], rows)?
+    ///     .with_weights(vec![0.4, 0.1, 0.35, 0.15])?;
     /// // The share of compliers, P(X_{z0} = 0, X_{z1} = 1) = P(x1 | z1) − P(x1 | z0).
-    /// let c = cgma.m_id(&[("X", &[("Z", 0)], 0), ("X", &[("Z", 1)], 1)], &[], &p).unwrap();
+    /// let c = cgma.m_id(&[("X", &[("Z", 0)], 0), ("X", &[("Z", 1)], 1)], &[], &p)?;
     /// assert!((c - (0.7 - 0.2)).abs() < 1e-9);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///
     /// # Errors

@@ -14,8 +14,9 @@
 //! g.directed("Z", "Y");
 //! g.directed("X", "Y");
 //!
-//! assert!(!backdoor::satisfies(&g, &["X"], &["Y"], &[]).unwrap());
-//! assert!(backdoor::satisfies(&g, &["X"], &["Y"], &["Z"]).unwrap());
+//! assert!(!backdoor::satisfies(&g, &["X"], &["Y"], &[])?);
+//! assert!(backdoor::satisfies(&g, &["X"], &["Y"], &["Z"])?);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 use std::collections::HashSet;

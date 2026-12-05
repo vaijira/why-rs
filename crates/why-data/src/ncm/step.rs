@@ -187,10 +187,11 @@ impl Unit {
 ///             and([parent("D"), at_least(noise("Ub"), 90.0 / 144.0)]),
 ///         ]),
 ///     );
-/// let g = m.graph().unwrap();
-/// let q = CtfQuery::parse(&g, "P(b_d)").unwrap();
-/// let p = m.probability(&q, &[("B", "1"), ("D", "1")]).unwrap();
+/// let g = m.graph()?;
+/// let q = CtfQuery::parse(&g, "P(b_d)")?;
+/// let p = m.probability(&q, &[("B", "1"), ("D", "1")])?;
 /// assert!((p - 54.0 / 144.0).abs() < 1e-12); // Eq. 13.58
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StepNcm {

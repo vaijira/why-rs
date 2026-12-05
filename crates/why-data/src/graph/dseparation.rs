@@ -26,8 +26,9 @@
 //! g.directed("W", "L");
 //!
 //! // R and L are connected through W, which blocks both paths once observed.
-//! assert!(!g.is_d_separated(&["R"], &["L"], &[]).unwrap());
-//! assert!(g.is_d_separated(&["R"], &["L"], &["W"]).unwrap());
+//! assert!(!g.is_d_separated(&["R"], &["L"], &[])?);
+//! assert!(g.is_d_separated(&["R"], &["L"], &["W"])?);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 use std::collections::{HashMap, HashSet, VecDeque};

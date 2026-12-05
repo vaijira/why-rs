@@ -85,15 +85,16 @@ impl From<CtfError> for GeneralizeError {
 /// g.directed("Z", "Y");
 /// g.directed("X", "Y");
 /// g.bidirected("X", "Z");
-/// let d = SelectionDiagram::new(g).with_source("AU", &["Y"]).unwrap();
+/// let d = SelectionDiagram::new(g).with_source("AU", &["Y"])?;
 /// let inputs = [
 ///     DomainInput::observational(Domain::Target),
 ///     DomainInput::new(Domain::source("AU"), Regime::new().atomic(&["X"])),
 /// ];
 /// // The nested counterfactual of the natural direct effect.
-/// let q = CtfQuery::parse(d.graph(), "P(y_{x', Z_x})").unwrap();
-/// let t = ctf_tr(&d, &q, &inputs).unwrap();
+/// let q = CtfQuery::parse(d.graph(), "P(y_{x', Z_x})")?;
+/// let t = ctf_tr(&d, &q, &inputs)?;
 /// assert_eq!(t.estimand.to_string(), "sum_{z} P^AU(z; do(x)) P^*(y | x', z)");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

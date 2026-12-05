@@ -24,8 +24,9 @@ use crate::graph::dseparation::{Admg, EdgeKind};
 ///     g.directed(a, b);
 /// }
 /// g.bidirected("B", "D");
-/// let m = mag(&g, &["A", "B", "C", "D"]).unwrap();
+/// let m = mag(&g, &["A", "B", "C", "D"])?;
 /// assert_eq!(m.edges(), ["A --> B", "A --> D", "B --> C", "B --> D", "C --> D"]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

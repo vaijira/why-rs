@@ -396,14 +396,13 @@ pub fn fit(g: &Admg, experiments: &[Experiment], config: &NcmConfig) -> Result<N
 /// g.directed("X", "Y");
 /// g.bidirected("X", "Y");
 /// let rows = [["0", "0"], ["0", "1"], ["1", "0"], ["1", "1"]];
-/// let data = Dataset::from_records(["X", "Y"], rows)
-///     .unwrap()
-///     .with_weights(vec![0.3, 0.2, 0.1, 0.4])
-///     .unwrap();
-/// let q = CtfQuery::parse(&g, "P(y_x)").unwrap();
-/// let objective = Objective::new(q, &[("X", "1"), ("Y", "1")]).unwrap();
-/// let r = neural_id(&g, &objective, &[Experiment::observational(data)], &NcmConfig::default()).unwrap();
+/// let data = Dataset::from_records(["X", "Y"], rows)?
+///     .with_weights(vec![0.3, 0.2, 0.1, 0.4])?;
+/// let q = CtfQuery::parse(&g, "P(y_x)")?;
+/// let objective = Objective::new(q, &[("X", "1"), ("Y", "1")])?;
+/// let r = neural_id(&g, &objective, &[Experiment::observational(data)], &NcmConfig::default())?;
 /// assert!(!r.identifiable); // the bounds are [0.4, 0.9]
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

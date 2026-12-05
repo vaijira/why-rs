@@ -18,8 +18,8 @@
 //! | --- | --- | --- |
 //! | `Σ` | `Q[T] -> Q[C] = sum_{T \ C} Q[T]` | `C` is ancestral in `G[T]` |
 //! | `δ` | `Q[T] -> Q[C]` by Tian's factorisation | `C` is a c-component of `G[T]` |
-//! | `σ` | `Q[T | do(z)] -> Q[T | do(x)]` | `T` meets neither `X` nor `Z` |
-//! | `Γ` | `Q[A | do(x)] -> P(y | do(x), w)` | `A` as in [`gen_query_tree`] |
+//! | `σ` | `Q[T \| do(z)] -> Q[T \| do(x)]` | `T` meets neither `X` nor `Z` |
+//! | `Γ` | `Q[A \| do(x)] -> P(y \| do(x), w)` | `A` as in [`gen_query_tree`] |
 //!
 //! With observational data alone this is Tian's identification algorithm and
 //! succeeds exactly where [`super::identification::identify`] does; a test
@@ -42,11 +42,12 @@
 //! g.directed("Z", "Y");
 //! g.bidirected("X", "Y");
 //!
-//! let d = c_infer(&g, &Query::new(&["X"], &["Y"]), &[Input::observational()]).unwrap();
+//! let d = c_infer(&g, &Query::new(&["X"], &["Y"]), &[Input::observational()])?;
 //! assert_eq!(
 //!     d.estimand.to_string(),
 //!     "sum_{z} P(z | x) sum_{x'} P(x') P(y | x', z)"
 //! );
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};

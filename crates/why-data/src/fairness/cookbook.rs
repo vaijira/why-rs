@@ -169,12 +169,12 @@ impl fmt::Display for Verdict {
 ///     let y = usize::from(i % 3 < 1 + w);
 ///     csv.push_str(&format!("{x},{w},{y}\n"));
 /// }
-/// let data = Dataset::from_csv(&csv).unwrap();
+/// let data = Dataset::from_csv(&csv)?;
 /// let report = Cookbook::new(Sfm::new("x", Vec::<String>::new(), ["w"], "y"), "0", "1")
 ///     .with_business_necessity(BusinessNecessity::W)
-///     .run(&data)
-///     .unwrap();
+///     .run(&data)?;
 /// assert_eq!(report.indirect, Verdict::Permitted);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cookbook {
@@ -240,6 +240,20 @@ impl Cookbook {
     /// [`FairnessReport::replicates_failed`]. Fewer than two usable
     /// replicates is an error. A stratum that breaks positivity only affects
     /// its own z-specific samples.
+    ///
+    /// # Errors
+    ///
+    /// [`FairnessError::UnknownColumn`] if a column of the SFM is missing,
+    /// [`FairnessError::OverlappingRoles`] if a column has two roles,
+    /// [`FairnessError::UnknownLevel`] or [`FairnessError::IdenticalContrast`]
+    /// if `x0` and `x1` are not two distinct levels of `X`,
+    /// [`FairnessError::NonNumericOutcome`] for a non-numeric `Y`, and
+    /// [`FairnessError::EmptyGroup`] if `x0` or `x1` has no positively
+    /// weighted row,
+    /// all checked on the full data and, if set, on the reference outcome.
+    /// [`FairnessError::Positivity`] if the full data break positivity, as in
+    /// [`estimate`](fn@crate::fairness::estimate), and [`FairnessError::Bootstrap`] if
+    /// fewer than two replicates are usable.
     pub fn run(&self, data: &Dataset) -> Result<FairnessReport, FairnessError> {
         let prep = Prepared::new(data, &self.sfm, &self.x0, &self.x1, &self.sfm.y)?;
         let ref_prep = self

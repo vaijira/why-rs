@@ -68,10 +68,11 @@
 //!
 //! <INTERVENTIONS>
 //! X conditional A
-//! ").unwrap();
-//! let r = doc.sigma_calculus().unwrap().unwrap();
+//! ")?;
+//! let r = doc.sigma_calculus().unwrap()?;
 //! assert!(r.holds);
 //! assert_eq!(r.rewrite, "P(y | z; σ_x) = P(y | σ_x)");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
 //! Note that `treatment:` means different things in the two sections that use
@@ -87,8 +88,9 @@
 //! ```
 //! use why_parser::fusion;
 //!
-//! let doc = fusion::parse("<NODES>\nX\nY\n\n<EDGES>\nX -> Y\n").unwrap();
+//! let doc = fusion::parse("<NODES>\nX\nY\n\n<EDGES>\nX -> Y\n")?;
 //! assert_eq!(doc.graph.variables(), vec!["X", "Y"]);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 use std::fmt;

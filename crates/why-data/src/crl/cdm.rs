@@ -81,13 +81,13 @@ enum Step<'a> {
 ///         ("Y".to_string(), expr::lt(expr::var("U"), expr::sub(expr::int(4), expr::var("X")))),
 ///     ],
 ///     [("U".to_string(), u)],
-/// )
-/// .unwrap();
-/// let cdm = Cdm::new(model, PolicySpace::bandit("X"), Reward::total(["Y"])).unwrap();
+/// )?;
+/// let cdm = Cdm::new(model, PolicySpace::bandit("X"), Reward::total(["Y"]))?;
 ///
 /// let arm0 = Deterministic(|_: &str, _: &State<'_>| "0".to_string());
-/// assert!((cdm.evaluate(&arm0).unwrap() - 0.4).abs() < 1e-12);
-/// assert!(!cdm.nuc().unwrap().holds());
+/// assert!((cdm.evaluate(&arm0)? - 0.4).abs() < 1e-12);
+/// assert!(!cdm.nuc()?.holds());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone)]
 pub struct Cdm {

@@ -537,7 +537,12 @@ pub fn gen_query_tree(d: &SelectionDiagram, query: &PolicyQuery) -> Result<TrTre
 }
 
 /// `GENINPUTTREE` (Algorithm 41): what `input` can produce towards the
-/// q-tree's leaves, as [`grow`] describes.
+/// q-tree's leaves.
+///
+/// The search runs in `G_{σ_Z}`, with the input `Q^k[V; σ_Z]` at the root.
+/// It gives up on a leaf that meets `Z` or `Δ^{k,*}` (line 3). Otherwise it
+/// applies `Σ` and `δ` until it reaches the leaf's scope, and the last edge
+/// carries π when the domain changes and σ when the regime does.
 ///
 /// # Errors
 ///
@@ -608,15 +613,16 @@ pub fn map_factors(
 /// g.directed("Z", "Y");
 /// g.bidirected("X", "Y");
 /// let d = SelectionDiagram::new(g)
-///     .with_source("1", &["X", "Y"]).unwrap()
-///     .with_source("2", &["X", "Z"]).unwrap();
+///     .with_source("1", &["X", "Y"])?
+///     .with_source("2", &["X", "Z"])?;
 /// let do_x = Regime::new().atomic(&["X"]);
 /// let inputs = [
 ///     DomainInput::new(Domain::source("1"), do_x.clone()),
 ///     DomainInput::new(Domain::source("2"), do_x.clone()),
 /// ];
-/// let t = sigma_tr(&d, &PolicyQuery::new(&["Y"], do_x), &inputs).unwrap();
+/// let t = sigma_tr(&d, &PolicyQuery::new(&["Y"], do_x), &inputs)?;
 /// assert_eq!(t.estimand.to_string(), "sum_{z} P^1(z; do(x)) P^2(y | z; do(x))");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

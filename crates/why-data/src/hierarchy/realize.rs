@@ -203,12 +203,13 @@ impl Plan {
 /// let mut g = Admg::new();
 /// g.directed("X", "Y");
 /// let q = [Term::new("Y", &[("X", 1)]), Term::natural("X")];
-/// assert!(ctf_realize(&g, &q, &maximal_actions(&g).unwrap()).is_ok());
-/// assert!(ctf_realize(&g, &q, &fisher_actions(&g).unwrap()).is_err());
+/// assert!(ctf_realize(&g, &q, &maximal_actions(&g)?).is_ok());
+/// assert!(ctf_realize(&g, &q, &fisher_actions(&g)?).is_err());
 /// // Ex. 20.20: the probability of sufficiency's P(Y_x, X, Y) is not
 /// // realizable even with every action.
 /// let ps = [Term::new("Y", &[("X", 1)]), Term::natural("X"), Term::natural("Y")];
-/// assert!(ctf_realize(&g, &ps, &maximal_actions(&g).unwrap()).is_err());
+/// assert!(ctf_realize(&g, &ps, &maximal_actions(&g)?).is_err());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

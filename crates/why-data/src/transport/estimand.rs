@@ -611,10 +611,11 @@ type EventKey = (Domain, Vec<(String, String)>);
 /// ```
 /// use why_data::transport::{Dataset, Domain, EmpiricalDistributions, Estimand};
 ///
-/// let src = Dataset::from_csv("x,y\n0,0\n0,1\n1,1\n1,1\n").unwrap();
+/// let src = Dataset::from_csv("x,y\n0,0\n0,1\n1,1\n1,1\n")?;
 /// let dists = EmpiricalDistributions::new().with(Domain::source("1"), &src);
 /// let e = Estimand::p(Domain::source("1"), &["y"], &["x"]);
-/// assert_eq!(e.evaluate(&dists, &[("x", "0"), ("y", "1")]).unwrap(), 0.5);
+/// assert_eq!(e.evaluate(&dists, &[("x", "0"), ("y", "1")])?, 0.5);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct EmpiricalDistributions<'a> {

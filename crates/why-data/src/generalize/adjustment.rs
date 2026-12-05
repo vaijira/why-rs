@@ -121,12 +121,13 @@ pub fn e_adjustment_order(
 /// g.directed("X", "Z");
 /// g.directed("Z", "Y");
 /// g.directed("X", "Y");
-/// assert!(!is_e_admissible(&g, &["X"], &["Y"], &["Z"]).unwrap());
+/// assert!(!is_e_admissible(&g, &["X"], &["Y"], &["Z"])?);
 /// // Without the edge Z → Y it is harmless.
 /// let mut h = Admg::new();
 /// h.directed("X", "Z");
 /// h.directed("X", "Y");
-/// assert!(is_e_admissible(&h, &["X"], &["Y"], &["Z"]).unwrap());
+/// assert!(is_e_admissible(&h, &["X"], &["Y"], &["Z"])?);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors
@@ -244,9 +245,10 @@ pub fn is_tr_admissible_singleton(
 /// g.directed("Z", "X");
 /// g.directed("Z", "Y");
 /// g.directed("X", "Y");
-/// let d = SelectionDiagram::new(g).with_source("LA", &["Z"]).unwrap();
-/// let e = tr_adjustment(&d, "LA", &["X"], &["Y"], &["Z"]).unwrap();
+/// let d = SelectionDiagram::new(g).with_source("LA", &["Z"])?;
+/// let e = tr_adjustment(&d, "LA", &["X"], &["Y"], &["Z"])?;
 /// assert_eq!(e.to_string(), "sum_{z} P^LA(y | z; do(x)) P^*(z)");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

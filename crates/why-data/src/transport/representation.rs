@@ -37,10 +37,11 @@ pub enum VariableRole {
 /// let names = ["X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8", "X9"];
 /// let supports = vec![vec![0, 1]; 9];
 /// let phi = |x: &[i64]| (x[0] + 2 * x[1] + 4 * x[2], x[..6].iter().sum::<i64>());
-/// let rep = Representation::classify(&names, &supports, phi).unwrap();
+/// let rep = Representation::classify(&names, &supports, phi)?;
 /// assert_eq!(rep.determined(), ["X1", "X2", "X3"]);
 /// assert_eq!(rep.constrained(), ["X4", "X5", "X6"]);
 /// assert_eq!(rep.free(), ["X7", "X8", "X9"]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Representation {

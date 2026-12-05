@@ -119,11 +119,12 @@ impl NcmStructure {
     /// g.directed("D", "S");
     /// g.directed("S", "B");
     /// g.bidirected("D", "B");
-    /// let s = NcmStructure::from_graph(&g).unwrap();
+    /// let s = NcmStructure::from_graph(&g)?;
     /// assert_eq!(s.order, ["D", "S", "B"]);
     /// assert_eq!(s.confounders, vec![vec!["B", "D"], vec!["S"]]);
     /// assert_eq!(s.noises_of("B"), [0]);
     /// assert_eq!(s.parents["B"], ["S"]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///
     /// # Errors

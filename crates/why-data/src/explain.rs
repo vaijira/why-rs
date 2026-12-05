@@ -47,14 +47,14 @@
 //!         ("y".to_string(), expr::or([expr::var("x1"), expr::var("x2")])),
 //!     ],
 //!     [("u1".to_string(), Dist::Bernoulli(0.5)), ("u2".to_string(), Dist::Bernoulli(0.5))],
-//! )
-//! .unwrap();
+//! )?;
 //! let t = Value::Bool(true);
-//! let mut why = Explainer::new(&m, "y", &[("x1", t), ("x2", t), ("y", t)], &["x1", "x2"]).unwrap();
-//! assert_eq!(why.gde("x1", &[]).unwrap(), 0.0); // not a but-for cause
-//! assert!((why.gde("x1", &["x2"]).unwrap() - 0.25).abs() < 1e-12);
-//! let phi = why.l3_shapley().unwrap();
+//! let mut why = Explainer::new(&m, "y", &[("x1", t), ("x2", t), ("y", t)], &["x1", "x2"])?;
+//! assert_eq!(why.gde("x1", &[])?, 0.0); // not a but-for cause
+//! assert!((why.gde("x1", &["x2"])? - 0.25).abs() < 1e-12);
+//! let phi = why.l3_shapley()?;
 //! assert!((phi.values[0] - 0.125).abs() < 1e-12 && (phi.values[1] - 0.125).abs() < 1e-12);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 use crate::types::IntoAssignment;
@@ -322,6 +322,11 @@ impl Explainer {
     }
 
     /// `E[Y | e]`, the explanandum's factual side.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: [`Explainer::new`] computes and caches this value,
+    /// and fails with [`ExplainError::Scm`] if it cannot.
     pub fn factual(&mut self) -> Result<f64, ExplainError> {
         self.m(&[])
     }
@@ -329,12 +334,25 @@ impl Explainer {
     /// `NTE(S, Y | e) = Σ [Y(u) − Y_{S(u')}(u)] P(u | e) P(u')`
     /// (Def. 6.2.3). `S` may be any set of endogenous variables other than
     /// `Y`; with `S = X` it is the saturated NTE of Def. 6.2.2.
+    ///
+    /// # Errors
+    ///
+    /// [`ExplainError::NotEndogenous`], [`ExplainError::OutcomeInSet`] or
+    /// [`ExplainError::Duplicate`] if `set` names something other than distinct
+    /// endogenous variables besides `Y`, and
+    /// [`ExplainError::Scm`] if the model cannot compute an intervention or a
+    /// probability.
     pub fn nte(&mut self, set: &[&str]) -> Result<f64, ExplainError> {
         Ok(self.m(&[])? - self.m(set)?)
     }
 
     /// `GDE_S(X, Y | e) = NTE(S ∪ {X}) − NTE(S)` (Def. 6.2.5): what letting
     /// `X` vary naturally adds once `S` already does.
+    ///
+    /// # Errors
+    ///
+    /// [`ExplainError::AlreadyInSet`] if `x` is in `given`, and the errors of
+    /// [`Explainer::nte`] for `given` and for `given ∪ {x}`.
     pub fn gde(&mut self, x: &str, given: &[&str]) -> Result<f64, ExplainError> {
         if given.contains(&x) {
             return Err(ExplainError::AlreadyInSet(x.to_string()));
@@ -348,6 +366,12 @@ impl Explainer {
     /// variable's GDE averaged over all orderings. They are causally
     /// admissible, have explanatory power and respect normality (Thm 6.2.6),
     /// and they sum to `NTE(X, Y | e)`.
+    ///
+    /// # Errors
+    ///
+    /// [`ExplainError::TooMany`] for more than 20 explanatory variables, and
+    /// [`ExplainError::Scm`] if the model cannot compute an intervention or a
+    /// probability.
     pub fn l3_shapley(&mut self) -> Result<Attribution, ExplainError> {
         let base = self.m(&[])?;
         self.shapley(|ex, s| Ok(base - ex.m(s)?))
@@ -356,6 +380,12 @@ impl Explainer {
     /// SHAP as the book defines it in Ex. 6.40/6.41 (layer 1): the Shapley
     /// value of the game `v(S) = E[Y | x_S]`, with `x_S` the observed values.
     /// Not causally admissible.
+    ///
+    /// # Errors
+    ///
+    /// [`ExplainError::TooMany`] for more than 20 explanatory variables, and
+    /// [`ExplainError::Scm`] if the model cannot compute an intervention or a
+    /// probability.
     pub fn shap_l1(&mut self) -> Result<Attribution, ExplainError> {
         self.shapley(|ex, s| {
             let given: Vec<(String, Value)> =
@@ -368,6 +398,12 @@ impl Explainer {
     /// do-Shapley (layer 2, Janzing et al. 2020; Heskes et al. 2020): the
     /// Shapley value of `v(S) = E[Y | do(x_S)]`. Not causally admissible
     /// either (Ex. 6.41).
+    ///
+    /// # Errors
+    ///
+    /// [`ExplainError::TooMany`] for more than 20 explanatory variables, and
+    /// [`ExplainError::Scm`] if the model cannot compute an intervention or a
+    /// probability.
     pub fn do_shapley_l2(&mut self) -> Result<Attribution, ExplainError> {
         self.shapley(|ex, s| {
             let assignment: Vec<(&str, Value)> = s.iter().map(|v| (*v, ex.observed(v))).collect();

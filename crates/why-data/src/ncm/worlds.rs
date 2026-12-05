@@ -64,13 +64,14 @@ pub struct Expanded {
 /// g.directed("W", "Y");
 /// g.directed("X", "Y");
 /// // The first term of the natural direct effect.
-/// let q = CtfQuery::parse(&g, "P(y_{x, W_{x'}})").unwrap();
-/// let e = expand(&q, &[("X", "1"), ("X'", "0"), ("Y", "1")]).unwrap();
+/// let q = CtfQuery::parse(&g, "P(y_{x, W_{x'}})")?;
+/// let e = expand(&q, &[("X", "1"), ("X'", "0"), ("Y", "1")])?;
 /// assert_eq!(e.worlds.len(), 2);
 /// // World 0 is do(X = 0); world 1 sets X = 1 and W to its value in world 0.
 /// assert_eq!(e.worlds[0].fixed["X"], Fix::Level("0".into()));
 /// assert_eq!(e.worlds[1].fixed["W"], Fix::Copy(0));
 /// assert_eq!((e.events[0].world, e.events[0].level.as_str()), (1, "1"));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

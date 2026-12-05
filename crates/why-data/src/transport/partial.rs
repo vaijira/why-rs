@@ -260,9 +260,10 @@ fn connected(g: &Admg, from: &str) -> BTreeSet<String> {
 /// g.directed("X", "Z");
 /// g.directed("Z", "R");
 /// g.directed("R", "Y");
-/// let d = SelectionDiagram::new(g).with_source("1", &["R"]).unwrap();
-/// let e = statistical_transport(&d, &["X"], "Y", &["Z", "R"]).unwrap();
+/// let d = SelectionDiagram::new(g).with_source("1", &["R"])?;
+/// let e = statistical_transport(&d, &["X"], "Y", &["Z", "R"])?;
 /// assert_eq!(e.to_string(), "sum_{r, z} P^1(z | x) P^*(r | z) P^1(y | r)");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

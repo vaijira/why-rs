@@ -441,8 +441,9 @@ fn search(
 /// }
 /// g.bidirected("X", "Y");
 /// g.bidirected("W", "Y");
-/// let (z, w) = conditional_instrument(&g, "X", "Y").unwrap().unwrap();
+/// let (z, w) = conditional_instrument(&g, "X", "Y")?.unwrap();
 /// assert_eq!((z.as_str(), w), ("Z", vec!["W".to_string()]));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors
@@ -642,8 +643,9 @@ pub fn generic_rank(g: &Admg, s: &[&str], t: &[&str]) -> Result<usize, Parametri
 ///     g.directed(x, "Y");
 ///     g.bidirected(x, "Y");
 /// }
-/// let (z, x) = instrumental_set(&g, "Y").unwrap();
+/// let (z, x) = instrumental_set(&g, "Y")?;
 /// assert_eq!((z, x), (vec!["Z1".to_string(), "Z2".into()], vec!["X1".to_string(), "X2".into()]));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

@@ -121,11 +121,12 @@ fn check_unit(r: f64) -> Result<(), CrlError> {
 /// use why_data::crl::{natural_bounds, Dataset, Reward};
 ///
 /// // Table 9.2 with Δ = 0.1: P(X = 1) = 0.8, E[Y | X = 1] = 0.375, E[Y | X = 0] = 0.
-/// let data = Dataset::from_csv("X,Y\n0,0\n1,1\n1,0\n").unwrap()
-///     .with_weights(vec![0.2, 0.3, 0.5]).unwrap();
-/// let b = natural_bounds(&data, "X", &Reward::total(["Y"])).unwrap();
+/// let data = Dataset::from_csv("X,Y\n0,0\n1,1\n1,0\n")?
+///     .with_weights(vec![0.2, 0.3, 0.5])?;
+/// let b = natural_bounds(&data, "X", &Reward::total(["Y"]))?;
 /// assert!((b[0].upper - 0.8).abs() < 1e-12);
 /// assert!((b[1].lower - 0.3).abs() < 1e-12 && (b[1].upper - 0.5).abs() < 1e-12);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

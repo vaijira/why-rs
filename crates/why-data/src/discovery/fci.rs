@@ -465,8 +465,9 @@ impl Engine {
 ///     g.directed(a, b);
 /// }
 /// g.bidirected("D", "C");
-/// let pag = fci(&["A", "B", "C", "D"], &mut GraphOracle::new(g)).unwrap();
+/// let pag = fci(&["A", "B", "C", "D"], &mut GraphOracle::new(g))?;
 /// assert_eq!(pag.edges(), ["A o-> B", "B --> C", "B <-o D", "C <-- D"]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

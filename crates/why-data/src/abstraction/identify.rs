@@ -49,15 +49,14 @@ pub fn abstract_identify(
 /// g.directed("A", "Y");
 /// g.directed("B", "Y");
 /// let rows = [["0", "0", "0"], ["1", "1", "1"], ["1", "0", "0"], ["1", "1", "0"]];
-/// let data = Dataset::from_records(["A", "B", "Y"], rows).unwrap();
+/// let data = Dataset::from_records(["A", "B", "Y"], rows)?;
 /// let tau = Abstraction::new()
-///     .cluster("X", &["A", "B"], |v| if v == ["1", "1"] { "1".into() } else { "0".into() })
-///     .unwrap()
-///     .keep("Y")
-///     .unwrap();
-/// let q = CtfQuery::parse(&tau.cdag(&g).unwrap(), "P(y_x)").unwrap();
-/// let p = abstract_estimate(&g, &tau, &q, &[("X", "1"), ("Y", "1")], &data).unwrap();
+///     .cluster("X", &["A", "B"], |v| if v == ["1", "1"] { "1".into() } else { "0".into() })?
+///     .keep("Y")?;
+/// let q = CtfQuery::parse(&tau.cdag(&g)?, "P(y_x)")?;
+/// let p = abstract_estimate(&g, &tau, &q, &[("X", "1"), ("Y", "1")], &data)?;
 /// assert!((p - 0.5).abs() < 1e-12);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

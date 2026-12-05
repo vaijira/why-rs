@@ -316,8 +316,9 @@ pub fn delta_v(
 /// // invariant.
 /// let mut g = Admg::new();
 /// g.bidirected("V1", "V3");
-/// let q = delta_q(&g, &[], (0, &[]), (0, &["V3"])).unwrap();
+/// let q = delta_q(&g, &[], (0, &[]), (0, &["V3"]))?;
 /// assert_eq!(q, ["V1", "V3"]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors
@@ -446,9 +447,10 @@ fn saturates(slots: &[Vec<usize>], n: usize) -> bool {
 /// g.directed("V2", "V3");
 /// g.bidirected("V1", "V2");
 /// let s: [(usize, usize, &[&str]); 1] = [(0, 1, &["V3"])];
-/// let cdm = crid(&g, &s, &[(0, &[]), (1, &[]), (1, &["V3"]), (0, &["V2!"])]).unwrap();
+/// let cdm = crid(&g, &s, &[(0, &[]), (1, &[]), (1, &["V3"]), (0, &["V2!"])])?;
 /// assert_eq!(cdm.edges(), ["V1^ <- {V1}", "V2^ <- {V2}", "V3^ <- {V2, V3}"]);
-/// assert!(cdm.identifiable(&["V2", "V3"], &["V1"]).unwrap());
+/// assert!(cdm.identifiable(&["V2", "V3"], &["V1"])?);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

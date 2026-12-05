@@ -26,13 +26,14 @@ pub struct Stage {
 /// use why_data::crl::PolicySpace;
 ///
 /// // The DTR of Ex. 8.2 with perfect recall.
-/// let full = PolicySpace::new([("X1", &["S1"][..]), ("X2", &["S1", "X1", "S2"])]).unwrap();
+/// let full = PolicySpace::new([("X1", &["S1"][..]), ("X2", &["S1", "X1", "S2"])])?;
 /// assert_eq!(full.history(1), ["S1", "X1", "S2"]);
 /// assert!(full.has_perfect_recall());
 ///
-/// let markov = PolicySpace::new([("X1", &["S1"][..]), ("X2", &["S2"])]).unwrap();
+/// let markov = PolicySpace::new([("X1", &["S1"][..]), ("X2", &["S2"])])?;
 /// assert_eq!(markov.history(1), ["S1", "X1", "S2"]);
 /// assert!(!markov.has_perfect_recall());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PolicySpace {
@@ -279,9 +280,10 @@ enum Aggregate {
 /// ```
 /// use why_data::crl::Reward;
 ///
-/// let r = Reward::discounted(["Y1", "Y2", "Y3"], 0.5).unwrap();
+/// let r = Reward::discounted(["Y1", "Y2", "Y3"], 0.5)?;
 /// assert_eq!(r.apply(&[1.0, 1.0, 1.0]), 1.75);
 /// assert_eq!(Reward::average(["Y1", "Y2"]).apply(&[1.0, 0.0]), 0.5);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone)]
 pub struct Reward {

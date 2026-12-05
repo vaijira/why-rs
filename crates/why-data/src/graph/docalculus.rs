@@ -19,9 +19,10 @@
 //! g.bidirected("X", "Y");
 //!
 //! // Rule 1: is Z ignorable when predicting Y under do(x)?
-//! let applies = docalculus::rule_1(&g, &["Y"], &["Z"], &["X"], &[]).unwrap();
+//! let applies = docalculus::rule_1(&g, &["Y"], &["Z"], &["X"], &[])?;
 //! assert!(applies.holds);
 //! assert_eq!(applies.rule, Rule::InsertDeleteObservation);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 use std::collections::HashSet;

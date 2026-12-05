@@ -173,20 +173,18 @@ pub struct Constructed {
 ///         ("Y".to_string(), expr::ge(expr::add(expr::add(v("X1"), v("X2")), v("X3")), expr::int(2))),
 ///     ],
 ///     ["U1", "U2", "U3"].map(|u| (u.to_string(), Dist::Bernoulli(0.5))),
-/// )
-/// .unwrap();
+/// )?;
 /// let tau = Abstraction::new()
 ///     .cluster("XT", &["X1", "X2", "X3"], |x| {
 ///         x.iter().map(|b| b.parse::<u32>().unwrap()).sum::<u32>().to_string()
-///     })
-///     .unwrap()
-///     .keep("Y")
-///     .unwrap();
-/// let mut high = construct(m, tau.clone()).unwrap();
+///     })?
+///     .keep("Y")?;
+/// let mut high = construct(m, tau.clone())?;
 /// // Forcing a total of two votes for Alice elects her.
-/// let joint = high.joint(&tau, &[vec![("XT".into(), "2".into())]]).unwrap();
+/// let joint = high.joint(&tau, &[vec![("XT".into(), "2".into())]])?;
 /// let p: f64 = joint.iter().filter(|(k, _)| k[1] == "1").map(|(_, p)| p).sum();
 /// assert!((p - 1.0).abs() < 1e-12);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

@@ -33,16 +33,16 @@
 //!         ("uz".to_string(), Dist::Bernoulli(0.5)),
 //!         ("uy".to_string(), Dist::Bernoulli(0.5)),
 //!     ],
-//! )
-//! .unwrap();
+//! )?;
 //!
 //! let t = Value::Bool(true);
 //! let obs = m.observational();
-//! assert!((m.world(obs).query(&[("y", t)], &[]).unwrap() - 0.125).abs() < 1e-9);
+//! assert!((m.world(obs).query(&[("y", t)], &[])? - 0.125).abs() < 1e-9);
 //!
 //! // Intervening on x severs it from ux; y is unaffected by the mutilation.
-//! let w = m.intervene(&[("x", t)]).unwrap();
-//! assert!((m.world(w).query(&[("y", t)], &[]).unwrap() - 0.25).abs() < 1e-9);
+//! let w = m.intervene(&[("x", t)])?;
+//! assert!((m.world(w).query(&[("y", t)], &[])? - 0.25).abs() < 1e-9);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
 //! # Relationship to the Python `SymbolicSCM`

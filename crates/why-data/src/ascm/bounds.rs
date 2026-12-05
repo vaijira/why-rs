@@ -42,16 +42,14 @@ const TIE: f64 = 1e-9;
 /// let mut g = Admg::new();
 /// g.directed("X", "Y");
 /// let rows = [["1", "1"], ["1", "0"], ["0", "1"], ["0", "0"]];
-/// let p = Dataset::from_records(["X", "Y"], rows)
-///     .unwrap()
-///     .with_weights(vec![0.35, 0.15, 0.1, 0.4])
-///     .unwrap();
+/// let p = Dataset::from_records(["X", "Y"], rows)?
+///     .with_weights(vec![0.35, 0.15, 0.1, 0.4])?;
 /// // The probability of necessity, P(y'_{x'} | x, y): Fréchet bounds.
-/// let q = CtfQuery::parse(&g, "P(y'_{x'} | x, y)").unwrap();
-/// let b = optimal_bounds(&g, &p, &q, &[("X", "1"), ("X'", "0"), ("Y", "1"), ("Y'", "0")])
-///     .unwrap();
+/// let q = CtfQuery::parse(&g, "P(y'_{x'} | x, y)")?;
+/// let b = optimal_bounds(&g, &p, &q, &[("X", "1"), ("X'", "0"), ("Y", "1"), ("Y'", "0")])?;
 /// assert!((b.lower - 0.5 / 0.7).abs() < 1e-9);
 /// assert!((b.upper - 1.0).abs() < 1e-9);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors

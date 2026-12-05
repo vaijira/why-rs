@@ -38,12 +38,11 @@ struct Cluster {
 /// let tau = Abstraction::new()
 ///     .cluster("X", &["A", "B"], |v| {
 ///         if v == ["1", "1"] { "1".into() } else { "0".into() }
-///     })
-///     .unwrap()
-///     .keep("Y")
-///     .unwrap();
-/// let high = tau.tau(&[("R", "1"), ("A", "0"), ("B", "1"), ("Y", "1")]).unwrap();
+///     })?
+///     .keep("Y")?;
+/// let high = tau.tau(&[("R", "1"), ("A", "0"), ("B", "1"), ("Y", "1")])?;
 /// assert_eq!(high, [("X".to_string(), "0".to_string()), ("Y".into(), "1".into())]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone, Default)]
 pub struct Abstraction {
@@ -308,15 +307,14 @@ impl Abstraction {
     /// }
     /// g.bidirected("R", "Y");
     /// let tau = Abstraction::new()
-    ///     .cluster("X", &["A", "B"], |v| (v == ["1", "1"]).then_some("1").unwrap_or("0").into())
-    ///     .unwrap()
-    ///     .keep("Y")
-    ///     .unwrap();
-    /// let gc = tau.cdag(&g).unwrap();
+    ///     .cluster("X", &["A", "B"], |v| (v == ["1", "1"]).then_some("1").unwrap_or("0").into())?
+    ///     .keep("Y")?;
+    /// let gc = tau.cdag(&g)?;
     /// assert!(gc.is_d_separated(&["X"], &["Y"], &[]).is_ok());
     /// let mut edges: Vec<_> = gc.edges().collect();
     /// edges.sort_by_key(|&(_, _, kind)| kind != EdgeKind::Directed);
     /// assert_eq!(edges, [("X", "Y", EdgeKind::Directed), ("X", "Y", EdgeKind::Bidirected)]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///
     /// # Errors

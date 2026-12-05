@@ -168,17 +168,42 @@ pub struct ZMeasures {
 /// let csv = "x,z,w,y\n\
 ///            a,0,0,0\na,0,1,1\na,1,0,0\na,1,1,1\n\
 ///            b,0,0,1\nb,0,1,1\nb,1,1,1\nb,1,0,0\n";
-/// let data = Dataset::from_csv(csv).unwrap();
-/// let m = estimate(&data, &Sfm::new("x", ["z"], ["w"], "y"), "a", "b").unwrap();
+/// let data = Dataset::from_csv(csv)?;
+/// let m = estimate(&data, &Sfm::new("x", ["z"], ["w"], "y"), "a", "b")?;
 /// assert!(m.residual().abs() < 1e-12 && m.residual_sym().abs() < 1e-12);
 /// assert!((m.tv - 0.25).abs() < 1e-12);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+///
+/// # Errors
+///
+/// [`FairnessError::UnknownColumn`] if a column of the SFM is missing,
+/// [`FairnessError::OverlappingRoles`] if a column has two roles,
+/// [`FairnessError::UnknownLevel`] or [`FairnessError::IdenticalContrast`]
+/// if `x0` and `x1` are not two distinct levels of `X`,
+/// [`FairnessError::NonNumericOutcome`] for a non-numeric `Y`, and
+/// [`FairnessError::EmptyGroup`] if `x0` or `x1` has no positively
+/// weighted row.
+/// [`FairnessError::Positivity`] if a stratum or `(z, w)` cell seen under one
+/// group is missing under the other.
 pub fn estimate(data: &Dataset, sfm: &Sfm, x0: &str, x1: &str) -> Result<Measures, FairnessError> {
     Prepared::new(data, sfm, x0, x1, &sfm.y)?.measures(None)
 }
 
 /// Estimates TE, NDE, NIE and Exp-SE. Every confounder stratum must contain
 /// both groups.
+///
+/// # Errors
+///
+/// [`FairnessError::UnknownColumn`] if a column of the SFM is missing,
+/// [`FairnessError::OverlappingRoles`] if a column has two roles,
+/// [`FairnessError::UnknownLevel`] or [`FairnessError::IdenticalContrast`]
+/// if `x0` and `x1` are not two distinct levels of `X`,
+/// [`FairnessError::NonNumericOutcome`] for a non-numeric `Y`, and
+/// [`FairnessError::EmptyGroup`] if `x0` or `x1` has no positively
+/// weighted row.
+/// [`FairnessError::Positivity`] if a confounder stratum lacks one of the
+/// groups.
 pub fn general_measures(
     data: &Dataset,
     sfm: &Sfm,
@@ -194,6 +219,17 @@ pub fn general_measures(
 ///
 /// With `Z = ∅` there is a single stratum, and its effects are the natural
 /// effects.
+///
+/// # Errors
+///
+/// [`FairnessError::UnknownColumn`] if a column of the SFM is missing,
+/// [`FairnessError::OverlappingRoles`] if a column has two roles,
+/// [`FairnessError::UnknownLevel`] or [`FairnessError::IdenticalContrast`]
+/// if `x0` and `x1` are not two distinct levels of `X`,
+/// [`FairnessError::NonNumericOutcome`] for a non-numeric `Y`, and
+/// [`FairnessError::EmptyGroup`] if `x0` or `x1` has no positively
+/// weighted row. A stratum that breaks positivity is not an error: its
+/// [`ZMeasures::effects`] is `None`.
 pub fn z_specific_measures(
     data: &Dataset,
     sfm: &Sfm,

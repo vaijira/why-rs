@@ -208,8 +208,9 @@ impl MabScm {
     ///
     /// // A deterministic unit type: always rewarded by x = 1.
     /// let unit = MabUnit { p: 1.0, z: 0, x: 0, d: [0, 0], y: [0, 1] };
-    /// let run = MabScm::new(vec![unit]).unwrap().mab_opt(500, 7);
+    /// let run = MabScm::new(vec![unit])?.mab_opt(500, 7);
     /// assert!(run.mean(250, 500) > 0.95);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub fn mab_opt(&self, rounds: usize, seed: u64) -> MabRun {

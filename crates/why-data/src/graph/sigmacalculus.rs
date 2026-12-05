@@ -43,10 +43,10 @@
 //! g.directed("A", "Y");
 //!
 //! // Under a policy that sets X from A alone, Z no longer reaches Y.
-//! let r = sigmacalculus::rule_1(&g, &["Y"], &["Z"], &[], &[Intervention::conditional("X", &["A"])])
-//!     .unwrap();
+//! let r = sigmacalculus::rule_1(&g, &["Y"], &["Z"], &[], &[Intervention::conditional("X", &["A"])])?;
 //! assert!(r.holds);
 //! assert_eq!(r.rewrite, "P(y | z; σ_x) = P(y | σ_x)");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
 //! # Where this differs from the book's Python
