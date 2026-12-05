@@ -66,7 +66,7 @@ impl UiGraph {
         let mut index = HashMap::new();
         for node in &doc.nodes {
             let pos = node.position.unwrap_or(Point::new(0.0, 0.0));
-            let info = NodeInfo::new(&node.id, pos.x(), pos.y(), node.vertex_type);
+            let info = NodeInfo::new(&node.id, pos.x(), pos.y(), node.vertex_type());
             index.insert(node.id.as_str(), g.add_node(Arc::new(info)));
         }
         for edge in &doc.edges {

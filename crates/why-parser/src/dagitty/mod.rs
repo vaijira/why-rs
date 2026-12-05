@@ -16,7 +16,7 @@
 //!     }"#,
 //! )?;
 //! assert_eq!(doc.kind, GraphKind::Dag);
-//! assert_eq!(doc.nodes[0].vertex_type, VertexType::Exposure);
+//! assert_eq!(doc.nodes[0].vertex_type(), VertexType::Exposure);
 //! assert_eq!(doc.nodes[1].position, None);
 //! assert_eq!(doc.edges[0].edge_type, EdgeType::Directed);
 //! assert_eq!((doc.edges[0].from.as_str(), doc.edges[0].to.as_str()), ("X", "Y"));
@@ -74,16 +74,24 @@ impl fmt::Display for VertexType {
     }
 }
 
-/// The kind of an edge.
+/// The kind of an edge. `@` is dagitty's circle mark: an endpoint whose
+/// mark is undetermined, as in a PAG.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EdgeType {
     /// `->` (or `<-`, with the endpoints swapped).
     Directed,
     /// `<->`: a latent common cause.
     Bidirected,
-    /// `--`, and the PAG edges with circle marks (`@->`, `--@`, `@-@`, `@--`
-    /// are read as their mark-free forms).
+    /// `--`.
     Undirected,
+    /// `@->` (or `<-@`, with the endpoints swapped): a circle at `from`, an
+    /// arrowhead at `to`.
+    PartDirected,
+    /// `@--` (or `--@`, with the endpoints swapped): a circle at `from`, a
+    /// tail at `to`.
+    PartUndirected,
+    /// `@-@`: circles at both ends.
+    Unspecified,
 }
 
 impl EdgeType {
@@ -94,6 +102,9 @@ impl EdgeType {
             Self::Directed => "->",
             Self::Bidirected => "<->",
             Self::Undirected => "--",
+            Self::PartDirected => "@->",
+            Self::PartUndirected => "@--",
+            Self::Unspecified => "@-@",
         }
     }
 }
@@ -130,10 +141,26 @@ impl GraphKind {
 pub struct Node {
     /// The identifier, as written (quotes included, if any).
     pub id: String,
-    /// The role given by the node's attributes.
-    pub vertex_type: VertexType,
+    /// Every role the node's attributes give it, each once, in the order
+    /// written. Empty for a plain variable. dagitty allows several, such as
+    /// `[exposure, latent]`.
+    pub roles: Vec<VertexType>,
     /// The `pos` attribute, if present.
     pub position: Option<Point<f64>>,
+    /// The `label` attribute, unquoted.
+    pub label: Option<String>,
+    /// Every other attribute, in the order written: the key and the value,
+    /// unquoted, or `None` for a bare flag. dagitty keeps these too.
+    pub attributes: Vec<(String, Option<String>)>,
+}
+
+impl Node {
+    /// The node's role where only one can be shown: the last one written, or
+    /// [`VertexType::Plain`] if it has none.
+    #[must_use]
+    pub fn vertex_type(&self) -> VertexType {
+        self.roles.last().copied().unwrap_or(VertexType::Plain)
+    }
 }
 
 /// An edge. A chain such as `A -> B -> C` gives one edge per arrow.
@@ -148,8 +175,12 @@ pub struct Edge {
     /// The kind of edge.
     pub edge_type: EdgeType,
     /// The `pos` attribute of the edge statement, if present. Every edge of a
-    /// chain shares it.
+    /// chain shares it, as it shares the label and attributes.
     pub position: Option<Point<f64>>,
+    /// The `label` attribute, unquoted.
+    pub label: Option<String>,
+    /// Every other attribute, as in [`Node::attributes`].
+    pub attributes: Vec<(String, Option<String>)>,
 }
 
 /// A parsed dagitty document.
@@ -169,7 +200,8 @@ pub struct Dagitty {
     pub nodes: Vec<Node>,
     /// The edges, in document order.
     pub edges: Vec<Edge>,
-    /// Global `key = value` statements, as written.
+    /// Global `key = value` statements and the attributes of `graph [...]`
+    /// statements, in the order written, values as written.
     pub options: Vec<(String, String)>,
 }
 
@@ -225,8 +257,10 @@ impl std::error::Error for ParseError {}
 ///
 /// # Errors
 ///
-/// Returns a [`ParseError`] if `input` does not follow the dagitty grammar or
-/// a `pos` attribute is not of the form `"x,y"` with numeric `x` and `y`.
+/// Returns a [`ParseError`] if `input` does not follow the dagitty grammar,
+/// a `pos` attribute is not of the form `"x,y"` with numeric `x` and `y`, a
+/// variable is named `graph` or `node` (dagitty reserves both), or a
+/// `graph [...]` statement has an attribute without a value.
 ///
 /// # Example
 ///
@@ -240,6 +274,7 @@ impl std::error::Error for ParseError {}
 /// assert!(doc.nodes.is_empty());
 ///
 /// assert!(dagitty::parse(r#"dag { A [pos="1"] }"#).is_err());
+/// assert!(dagitty::parse("dag { node -> A }").is_err());
 /// # Ok(())
 /// # }
 /// ```
@@ -294,7 +329,7 @@ fn parse_stmts(mut list: Pair<'_, Rule>, doc: &mut Dagitty) -> Result<(), ParseE
             .next()
             .expect("stmt has exactly one child");
         match stmt.as_rule() {
-            Rule::node_stmt => doc.nodes.push(parse_node(stmt)?),
+            Rule::node_stmt => parse_node(stmt, doc)?,
             Rule::edge_stmt => parse_edges(stmt, &mut doc.edges)?,
             Rule::global_option => {
                 let (key, value) = id_eq(
@@ -324,6 +359,50 @@ fn node_id(pair: Pair<'_, Rule>) -> &str {
         .next()
         .expect("node_id wraps an IDENTIFIER")
         .as_str()
+}
+
+/// The identifier inside a `node_id` that names a variable. dagitty refuses
+/// `graph` and `node`, the DOT keywords for default attributes.
+fn variable(pair: Pair<'_, Rule>) -> Result<&str, ParseError> {
+    let span = pair.clone();
+    let id = node_id(pair);
+    if id == "graph" || id == "node" {
+        return Err(ParseError::at(
+            &span,
+            format!("`{id}` cannot name a variable; use the `label` attribute instead"),
+        ));
+    }
+    Ok(id)
+}
+
+/// An attribute value without its surrounding quotes and with `\"`
+/// unescaped. Unquoted values are returned as written.
+fn unquote(value: &str) -> String {
+    match value.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {
+        Some(inner) => inner.replace("\\\"", "\""),
+        None => value.to_string(),
+    }
+}
+
+/// The attributes every statement shares: `pos`, `label`, and the rest.
+#[derive(Default)]
+struct Common {
+    position: Option<Point<f64>>,
+    label: Option<String>,
+    attributes: Vec<(String, Option<String>)>,
+}
+
+impl Common {
+    fn read(&mut self, key: &str, value: Option<Pair<'_, Rule>>, whole: &Pair<'_, Rule>) -> Result<(), ParseError> {
+        match key {
+            "pos" => self.position = Some(position(value, whole)?),
+            "label" => self.label = Some(value.map_or_else(String::new, |v| unquote(v.as_str()))),
+            _ => self
+                .attributes
+                .push((key.to_string(), value.map(|v| unquote(v.as_str())))),
+        }
+        Ok(())
+    }
 }
 
 /// Flattens the nested `attr_list`/`a_list` pairs into `(key, value)`, with
@@ -365,62 +444,90 @@ fn position(value: Option<Pair<'_, Rule>>, attr: &Pair<'_, Rule>) -> Result<Poin
         })
 }
 
-fn parse_node(stmt: Pair<'_, Rule>) -> Result<Node, ParseError> {
+fn parse_node(stmt: Pair<'_, Rule>, doc: &mut Dagitty) -> Result<(), ParseError> {
     let mut inner = stmt.into_inner();
-    let id = node_id(inner.next().expect("node_stmt starts with a node_id"));
-    let mut vertex_type = VertexType::Plain;
-    let mut pos = None;
-    if let Some(attrs) = inner.next() {
+    let id_pair = inner.next().expect("node_stmt starts with a node_id");
+    let attrs = inner.next();
+    if node_id(id_pair.clone()) == "graph" {
+        // `graph [k=v]` sets graph attributes, like a global `k=v`.
+        for (key, value) in attrs.into_iter().flat_map(attributes) {
+            let Some(value) = value else {
+                return Err(ParseError::at(
+                    &id_pair,
+                    format!("graph attribute `{key}` needs a value"),
+                ));
+            };
+            doc.options.push((key.to_string(), value.as_str().to_string()));
+        }
+        return Ok(());
+    }
+    let id = variable(id_pair)?;
+    let mut roles = Vec::new();
+    let mut common = Common::default();
+    if let Some(attrs) = attrs {
         let whole = attrs.clone();
         for (key, value) in attributes(attrs) {
-            match key {
-                "adjusted" | "a" => vertex_type = VertexType::Adjusted,
-                "source" | "exposure" | "e" => vertex_type = VertexType::Exposure,
-                "outcome" | "target" | "o" => vertex_type = VertexType::Outcome,
-                "selected" | "s" => vertex_type = VertexType::Selected,
-                "latent" | "l" | "unobserved" | "u" => vertex_type = VertexType::Unobserved,
-                "pos" => pos = Some(position(value, &whole)?),
-                _ => {}
+            let role = match key {
+                "adjusted" | "a" => VertexType::Adjusted,
+                "source" | "exposure" | "e" => VertexType::Exposure,
+                "outcome" | "target" | "o" => VertexType::Outcome,
+                "selected" | "s" => VertexType::Selected,
+                "latent" | "l" | "unobserved" | "u" => VertexType::Unobserved,
+                _ => {
+                    common.read(key, value, &whole)?;
+                    continue;
+                }
+            };
+            if !roles.contains(&role) {
+                roles.push(role);
             }
         }
     }
-    Ok(Node {
+    doc.nodes.push(Node {
         id: id.to_string(),
-        vertex_type,
-        position: pos,
-    })
+        roles,
+        position: common.position,
+        label: common.label,
+        attributes: common.attributes,
+    });
+    Ok(())
 }
 
 fn parse_edges(stmt: Pair<'_, Rule>, edges: &mut Vec<Edge>) -> Result<(), ParseError> {
     let mut inner = stmt.into_inner();
-    let mut left = node_id(inner.next().expect("edge_stmt starts with a node_id"));
+    let mut left = variable(inner.next().expect("edge_stmt starts with a node_id"))?;
     let mut rhs = Some(inner.next().expect("edge_stmt has an edge_rhs"));
-    let mut pos = None;
+    let mut common = Common::default();
     if let Some(attrs) = inner.next() {
         let whole = attrs.clone();
         for (key, value) in attributes(attrs) {
-            if key == "pos" {
-                pos = Some(position(value, &whole)?);
-            }
+            common.read(key, value, &whole)?;
         }
     }
 
     while let Some(r) = rhs {
         let mut parts = r.into_inner();
         let op = parts.next().expect("edge_rhs starts with an edgeop").as_str();
-        let right = node_id(parts.next().expect("edgeop is followed by a node_id"));
+        let right = variable(parts.next().expect("edgeop is followed by a node_id"))?;
         let (from, to, edge_type) = match op {
-            "@->" | "->" => (left, right, EdgeType::Directed),
-            "<-@" | "<-" => (right, left, EdgeType::Directed),
+            "->" => (left, right, EdgeType::Directed),
+            "<-" => (right, left, EdgeType::Directed),
             "<->" => (left, right, EdgeType::Bidirected),
-            "--@" | "--" | "@-@" | "@--" => (left, right, EdgeType::Undirected),
+            "--" => (left, right, EdgeType::Undirected),
+            "@->" => (left, right, EdgeType::PartDirected),
+            "<-@" => (right, left, EdgeType::PartDirected),
+            "@--" => (left, right, EdgeType::PartUndirected),
+            "--@" => (right, left, EdgeType::PartUndirected),
+            "@-@" => (left, right, EdgeType::Unspecified),
             other => unreachable!("edgeop matched {other}"),
         };
         edges.push(Edge {
             from: from.to_string(),
             to: to.to_string(),
             edge_type,
-            position: pos,
+            position: common.position,
+            label: common.label.clone(),
+            attributes: common.attributes.clone(),
         });
         left = right;
         rhs = parts.next();
@@ -453,9 +560,9 @@ E -> D
         assert_eq!(doc.name, None);
         assert_eq!(5, doc.nodes.len());
         assert_eq!(5, doc.edges.len());
-        assert_eq!(doc.nodes[0].vertex_type, VertexType::Selected);
+        assert_eq!(doc.nodes[0].vertex_type(), VertexType::Selected);
         assert_eq!(doc.nodes[0].position, Some(Point::new(-2.2, -1.52)));
-        assert_eq!(doc.nodes[1].vertex_type, VertexType::Plain);
+        assert_eq!(doc.nodes[1].vertex_type(), VertexType::Plain);
         assert_eq!(doc.edges[0].position, None);
         assert_eq!(doc.edges[1].position, Some(Point::new(-0.791, -1.045)));
     }
@@ -515,6 +622,69 @@ E -> D
             assert_eq!(err.line_col().0, 1, "{bad}");
             assert!(err.to_string().contains("pos"), "{err}");
         }
+    }
+
+    #[test]
+    fn test_circle_mark_edges_keep_their_marks() {
+        let doc = parse("pag { A @-> B; C <-@ D; E @-- F; G --@ H; I @-@ J }").unwrap();
+        let edges: Vec<_> = doc
+            .edges
+            .iter()
+            .map(|e| (e.from.as_str(), e.to.as_str(), e.edge_type))
+            .collect();
+        assert_eq!(
+            edges,
+            [
+                ("A", "B", EdgeType::PartDirected),
+                ("D", "C", EdgeType::PartDirected),
+                ("E", "F", EdgeType::PartUndirected),
+                ("H", "G", EdgeType::PartUndirected),
+                ("I", "J", EdgeType::Unspecified),
+            ]
+        );
+        // Each kind writes back as an operator that parses to the same kind.
+        for e in &doc.edges {
+            let again = parse(&format!("pag {{ X {} Y }}", e.edge_type.operator())).unwrap();
+            assert_eq!(again.edges[0].edge_type, e.edge_type);
+        }
+    }
+
+    #[test]
+    fn test_every_role_is_kept() {
+        let doc = parse("dag { A [exposure, latent, e, pos=\"1,2\"] B }").unwrap();
+        assert_eq!(doc.nodes[0].roles, [VertexType::Exposure, VertexType::Unobserved]);
+        assert_eq!(doc.nodes[0].vertex_type(), VertexType::Unobserved);
+        assert!(doc.nodes[1].roles.is_empty());
+        assert_eq!(doc.nodes[1].vertex_type(), VertexType::Plain);
+    }
+
+    #[test]
+    fn test_labels_and_other_attributes_are_kept() {
+        let doc = parse(
+            r#"dag { A [label="say \"hi\"", color=red, bold] A -> B [label=e1, beta="0.5"] }"#,
+        )
+        .unwrap();
+        let a = &doc.nodes[0];
+        assert_eq!(a.label.as_deref(), Some(r#"say "hi""#));
+        assert_eq!(
+            a.attributes,
+            [("color".to_string(), Some("red".to_string())), ("bold".to_string(), None)]
+        );
+        let e = &doc.edges[0];
+        assert_eq!(e.label.as_deref(), Some("e1"));
+        assert_eq!(e.attributes, [("beta".to_string(), Some("0.5".to_string()))]);
+    }
+
+    #[test]
+    fn test_graph_and_node_are_reserved() {
+        for bad in ["dag { node }", "dag { node [exposure] }", "dag { A -> node }", "dag { graph -> A }"] {
+            let err = parse(bad).unwrap_err();
+            assert!(err.to_string().contains("cannot name a variable"), "{err}");
+        }
+        let doc = parse(r#"dag { graph [bb="0,0,1,1"] A }"#).unwrap();
+        assert_eq!(doc.options, [("bb".to_string(), "\"0,0,1,1\"".to_string())]);
+        assert_eq!(doc.nodes.len(), 1);
+        assert!(parse("dag { graph [strict] }").is_err());
     }
 
     #[test]
