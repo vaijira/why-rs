@@ -45,7 +45,7 @@ serde = { version = "1.0", features = ["std", "derive"] }
 
 # The Rust sibling of the `causaldata` package the Python script imports from;
 # `mroz::load()` is the analogue of `Mroz.load_pandas().data`.
-causaldata = { path = "../../../causaldata/Rust/causaldata", default-features = false }
+causaldata = { version = "0.1.7", default-features = false }
 # OLS with the statsmodels summary statistics: t, p, F, AIC/BIC, and the
 # residual diagnostics. Stands in for `statsmodels.formula.api`.
 inferust = "0.8"
