@@ -12,7 +12,7 @@ planner, Causal MWAL and Nash support enumeration. The chapter 9 tests are in
 | `mixed.rs` | Task 2 without context: `latent_projection`, MIS (Prop. 9.3.1), `muct`, `interventional_border`, `pomis` (Thm 9.3.2) |
 | `ctf.rs` | Task 3: `ett`, `CtfRct`/`CtfUcb` (Algs. 26/27) on a `CtfEnvironment`, `CtfMdp` (Eq. 9.174) with value iteration, `CtfUcbvi` (Algs. 28/29) |
 | `imitation.rs` | Task 4: `imitation_backdoor` (Def. 9.5.3), minimal subspaces (Def. 9.5.5), `behavioral_cloning`, `imitation_distribution` (Thm 9.5.4), `causal_mwal` (Prop. 9.5.5, exact LP) |
-| `games.rs` | Sec. 9.6: `Bimatrix` equilibria, `CausalGame` from an SCM, `learn_cne` (Alg. 30), `ctf_nash_learning` (Alg. 31, deterministic rewards) |
+| `games.rs` | Sec. 9.6: `Bimatrix` equilibria, `CausalGame` from an SCM, `LayeredGame::learn_cne` (Alg. 30), `ctf_nash_learning` (Alg. 31, deterministic rewards) |
 
 Facts that are easy to get wrong:
 

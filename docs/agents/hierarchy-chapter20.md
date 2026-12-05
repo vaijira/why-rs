@@ -8,7 +8,7 @@ for WASM.
 | --- | --- |
 | [layers.rs](../../crates/why-data/src/hierarchy/layers.rs) | Sec. 20.1 and Sec. 20.3.2: `layer` (Lemma 20.1.4), `reachability_set` (Def. 20.1.16), `ancestor_set` (Def. 20.2.5), `swig` (Alg. 71), Prop. 20.3.4 and Def. 20.3.9 |
 | [realize.rs](../../crates/why-data/src/hierarchy/realize.rs) | Sec. 20.2.2: `ctf_realize` (Algs. 68–69) and the action sets `fisher_actions`, `layer225_actions`, `maximal_actions` (`A†`) |
-| [bandit.rs](../../crates/why-data/src/hierarchy/bandit.rs) | Sec. 20.2.3: `MabScm::strategies` (π_obs, π_int, π_ett, π_opt), `mab_opt` (Alg. 70), `mab_int` |
+| [bandit.rs](../../crates/why-data/src/hierarchy/bandit.rs) | Sec. 20.2.3: `MabScm::strategies` (π_obs, π_int, π_ett, π_opt), `MabScm::mab_opt` (Alg. 70), `MabScm::mab_int` |
 | [augmented.rs](../../crates/why-data/src/hierarchy/augmented.rs) | Sec. 20.3.3: `ag_construct` (Alg. 72), `Eci` |
 | [tests.rs](../../crates/why-data/src/hierarchy/tests.rs) | book examples plus random-graph properties |
 

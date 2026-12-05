@@ -1166,7 +1166,7 @@ fn learn_cne_on_figure_9_37() {
         vec![Layer::Natural, Layer::Do, Layer::Do],
     )
     .unwrap();
-    let cne = learn_cne(&layered, (ActionSpace::L3, ActionSpace::L1L2)).unwrap();
+    let cne = layered.learn_cne((ActionSpace::L3, ActionSpace::L1L2)).unwrap();
     let table = [
         [(-2.0, 2.0), (-2.0, -2.0), (-2.0, 2.0)],
         [(0.0, 0.0), (-1.5, -1.5), (0.0, 0.0)],

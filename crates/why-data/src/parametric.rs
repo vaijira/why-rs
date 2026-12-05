@@ -27,8 +27,8 @@
 //! | Item | Book |
 //! | --- | --- |
 //! | [`Cgma`] | Defs. 19.7.1-19.7.2; [`Cgma::globally_monotone`] is Lemma 19.7.1 |
-//! | [`CtfTerm`], [`m_reduce`] | Lemma 19.7.2 (MRL), Def. 19.7.3, Lemma 19.7.7, Algorithm 67 |
-//! | [`m_id`] | M-ID: factorizes a counterfactual into ctf-factors, reduces them with Algorithm 67, and identifies each with C-INFER (chapter 5) |
+//! | [`CtfTerm`], [`Cgma::m_reduce`] | Lemma 19.7.2 (MRL), Def. 19.7.3, Lemma 19.7.7, Algorithm 67 |
+//! | [`Cgma::m_id`] | M-ID: factorizes a counterfactual into ctf-factors, reduces them with Algorithm 67, and identifies each with C-INFER (chapter 5) |
 //!
 //! # Book notes
 //!
@@ -38,7 +38,7 @@
 //!   mechanisms and Table 19.1 give exactly 0.205; 0.175 is presumably the
 //!   estimate from the 10 000 samples drawn there.
 //! * Algorithm 67 is applied to ctf-factors whose terms carry their full
-//!   parent assignments (the output of CTF-FACTOR). [`m_id`] produces them
+//!   parent assignments (the output of CTF-FACTOR). [`Cgma::m_id`] produces them
 //!   by expanding each counterfactual over the values of its parents.
 //!
 //! Not implemented: the graph decompositions and recursive total-effect
@@ -60,7 +60,7 @@ pub use linear::{
     Covariance, LinearScm, back_door, conditional_instrument, generic_rank, instrumental_set,
     single_door,
 };
-pub use monotone::{Cgma, CtfTerm, Event, Sign, m_id, m_reduce};
+pub use monotone::{Cgma, CtfTerm, Event, Sign};
 
 /// What can go wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]

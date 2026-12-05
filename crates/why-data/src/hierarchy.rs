@@ -17,7 +17,7 @@
 //! | [`reachability_set`] | Def. 20.1.16, the counterfactual reachability set `CRS(W*)` |
 //! | [`ancestor_set`] | Def. 20.2.5, `An(W*)` |
 //! | [`ctf_realize`], [`Action`], [`Plan`] | Algorithms 68-69 (CTF-REALIZE, COMPATIBLE), Thm 20.2.5 and Cor. 20.2.6 |
-//! | [`MabScm`], [`mab_opt`] | Sec. 20.2.3: the strategies of the MAB template, Thm 20.2.8, Cor. 20.2.9, and Algorithm 70 (MAB-OPT) with Thompson sampling |
+//! | [`MabScm`], [`MabScm::mab_opt`] | Sec. 20.2.3: the strategies of the MAB template, Thm 20.2.8, Cor. 20.2.9, and Algorithm 70 (MAB-OPT) with Thompson sampling |
 //! | [`swig`], [`Swig`] | Algorithm 71 (SWIG-CONSTRUCT), Prop. 20.3.4 and the counterfactual adjustment criterion (Def. 20.3.9) |
 //! | [`ag_construct`], [`Eci`] | Algorithm 72 (AG-CONSTRUCT) over a set of extended conditional independences |
 //!
@@ -70,7 +70,7 @@ mod realize;
 mod tests;
 
 pub use augmented::{Eci, ag_construct};
-pub use bandit::{MabRun, MabScm, MabUnit, Strategies, mab_int, mab_opt};
+pub use bandit::{MabRun, MabScm, MabUnit, Strategies};
 pub use layers::{Layer, Swig, ancestor_set, layer, reachability_set, swig};
 pub use realize::{
     Action, Plan, Tag, ctf_realize, fisher_actions, layer225_actions, maximal_actions,

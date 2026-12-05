@@ -197,62 +197,64 @@ impl Cgma {
 /// A signed list of ctf-factors.
 type Signed = Vec<(f64, Vec<CtfTerm>)>;
 
-/// Algorithm 67 (M-REDUCE): rewrites a ctf-factor, under the CGMA's
-/// monotonicity constraints, as a signed sum of ctf-factors in which each
-/// variable appears at most once. It applies the impossibility check
-/// (Def. 19.7.3), the simplification rule, and then the difference rule
-/// (Lemma 19.7.2) in reverse topological order. A factor that is impossible
-/// contributes nothing (an empty list).
-///
-/// ```
-/// use std::collections::BTreeMap;
-/// use why_data::graph::dseparation::Admg;
-/// use why_data::parametric::{Cgma, CtfTerm, Sign, m_reduce};
-///
-/// // LATE's compliers in the IV graph: P(Y_{x1} = 1, X_{z0} = 0, X_{z1} = 1).
-/// let mut g = Admg::new();
-/// g.directed("Z", "X");
-/// g.directed("X", "Y");
-/// g.bidirected("X", "Y");
-/// let cgma = Cgma::new(&g, &[("Z", "X", Sign::Positive)]).unwrap();
-/// let t = |var: &str, pa: &[(&str, u8)], value: u8| CtfTerm {
-///     var: var.into(),
-///     parents: pa.iter().map(|(k, v)| ((*k).to_string(), *v)).collect::<BTreeMap<_, _>>(),
-///     value,
-/// };
-/// let factor = [t("Y", &[("X", 1)], 1), t("X", &[("Z", 0)], 0), t("X", &[("Z", 1)], 1)];
-/// // The difference rule keeps X = 1, the value Y's subscript uses.
-/// let reduced = m_reduce(&cgma, &factor).unwrap();
-/// assert_eq!(reduced.len(), 2);
-/// assert_eq!(reduced[0].1, vec![t("X", &[("Z", 1)], 1), t("Y", &[("X", 1)], 1)]);
-/// assert_eq!(reduced[1].0, -1.0);
-/// ```
-///
-/// # Errors
-///
-/// [`ParametricError::NotIdentifiable`] when two terms of a variable differ
-/// in a non-monotonic parent or are incomparable (Lemma 19.7.7), so the
-/// factor is not identifiable (Thm 19.7.8); [`ParametricError::InvalidInput`]
-/// for a term without its full parent assignment.
-pub fn m_reduce(cgma: &Cgma, factor: &[CtfTerm]) -> Result<Signed, ParametricError> {
-    for t in factor {
-        let ps = cgma
-            .parents
-            .get(&t.var)
-            .ok_or_else(|| ParametricError::UnknownVariable(t.var.clone()))?;
-        if ps.len() != t.parents.len()
-            || ps.iter().any(|p| !t.parents.contains_key(p))
-            || t.value > 1
-        {
-            return Err(ParametricError::InvalidInput(format!(
-                "{} needs a binary value and the values of all its parents",
-                t.var
-            )));
+impl Cgma {
+    /// Algorithm 67 (M-REDUCE): rewrites a ctf-factor, under the CGMA's
+    /// monotonicity constraints, as a signed sum of ctf-factors in which each
+    /// variable appears at most once. It applies the impossibility check
+    /// (Def. 19.7.3), the simplification rule, and then the difference rule
+    /// (Lemma 19.7.2) in reverse topological order. A factor that is impossible
+    /// contributes nothing (an empty list).
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    /// use why_data::graph::dseparation::Admg;
+    /// use why_data::parametric::{Cgma, CtfTerm, Sign};
+    ///
+    /// // LATE's compliers in the IV graph: P(Y_{x1} = 1, X_{z0} = 0, X_{z1} = 1).
+    /// let mut g = Admg::new();
+    /// g.directed("Z", "X");
+    /// g.directed("X", "Y");
+    /// g.bidirected("X", "Y");
+    /// let cgma = Cgma::new(&g, &[("Z", "X", Sign::Positive)]).unwrap();
+    /// let t = |var: &str, pa: &[(&str, u8)], value: u8| CtfTerm {
+    ///     var: var.into(),
+    ///     parents: pa.iter().map(|(k, v)| ((*k).to_string(), *v)).collect::<BTreeMap<_, _>>(),
+    ///     value,
+    /// };
+    /// let factor = [t("Y", &[("X", 1)], 1), t("X", &[("Z", 0)], 0), t("X", &[("Z", 1)], 1)];
+    /// // The difference rule keeps X = 1, the value Y's subscript uses.
+    /// let reduced = cgma.m_reduce(&factor).unwrap();
+    /// assert_eq!(reduced.len(), 2);
+    /// assert_eq!(reduced[0].1, vec![t("X", &[("Z", 1)], 1), t("Y", &[("X", 1)], 1)]);
+    /// assert_eq!(reduced[1].0, -1.0);
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`ParametricError::NotIdentifiable`] when two terms of a variable differ
+    /// in a non-monotonic parent or are incomparable (Lemma 19.7.7), so the
+    /// factor is not identifiable (Thm 19.7.8); [`ParametricError::InvalidInput`]
+    /// for a term without its full parent assignment.
+    pub fn m_reduce(&self, factor: &[CtfTerm]) -> Result<Signed, ParametricError> {
+        for t in factor {
+            let ps = self
+                .parents
+                .get(&t.var)
+                .ok_or_else(|| ParametricError::UnknownVariable(t.var.clone()))?;
+            if ps.len() != t.parents.len()
+                || ps.iter().any(|p| !t.parents.contains_key(p))
+                || t.value > 1
+            {
+                return Err(ParametricError::InvalidInput(format!(
+                    "{} needs a binary value and the values of all its parents",
+                    t.var
+                )));
+            }
         }
+        let mut out = Vec::new();
+        reduce(self, 1.0, factor.to_vec(), self.order.len(), &mut out)?;
+        Ok(out)
     }
-    let mut out = Vec::new();
-    reduce(cgma, 1.0, factor.to_vec(), cgma.order.len(), &mut out)?;
-    Ok(out)
 }
 
 /// Simplifies `factor` (impossibility and Rule 1), then applies Rule 2 to
@@ -522,7 +524,7 @@ impl Cgma {
     ) -> Result<f64, ParametricError> {
         let mut total = 0.0;
         for factor in self.factors(events)? {
-            for (sign, reduced) in m_reduce(self, &factor)? {
+            for (sign, reduced) in self.m_reduce(&factor)? {
                 total += sign * self.evaluate(&reduced, p)?;
             }
         }
@@ -530,77 +532,79 @@ impl Cgma {
     }
 }
 
-/// A counterfactual event `Y_x = y` for [`m_id`]: the variable, the
+/// A counterfactual event `Y_x = y` for [`Cgma::m_id`]: the variable, the
 /// intervention `x` as `(variable, level)` pairs (empty for a factual
 /// event) and the level `y`.
 pub type Event<'a> = (&'a str, &'a [(&'a str, u8)], u8);
 
-/// M-ID: `P(events | given)` under the CGMA, from the observational
-/// distribution `p` (exact table or sample; levels `"0"`/`"1"`).
-///
-/// Each event is `(variable, intervention, value)`; `given` holds natural
-/// (factual) or counterfactual events too. Each joint is expanded into
-/// ctf-factors over the counterfactual parents (CTF-FACTOR), each factor is
-/// reduced by Algorithm 67, and each reduced factor is identified by C-INFER
-/// (chapter 5) and evaluated on `p`.
-///
-/// ```
-/// use why_data::fairness::Dataset;
-/// use why_data::graph::dseparation::Admg;
-/// use why_data::parametric::{Cgma, Sign, m_id};
-///
-/// // The IV graph with P(X = 1 | z) = 0.2 + 0.5 z for compliers; data:
-/// // P(Z, X, Y) for a model where X = 1 iff z-compliant or always-taker.
-/// let mut g = Admg::new();
-/// g.directed("Z", "X");
-/// g.directed("X", "Y");
-/// g.bidirected("X", "Y");
-/// let cgma = Cgma::new(&g, &[("Z", "X", Sign::Positive)]).unwrap();
-/// let rows = [["0", "0", "0"], ["0", "1", "1"], ["1", "1", "1"], ["1", "0", "0"]];
-/// let p = Dataset::from_records(["Z", "X", "Y"], rows)
-///     .unwrap()
-///     .with_weights(vec![0.4, 0.1, 0.35, 0.15])
-///     .unwrap();
-/// // The share of compliers, P(X_{z0} = 0, X_{z1} = 1) = P(x1 | z1) − P(x1 | z0).
-/// let c = m_id(&cgma, &[("X", &[("Z", 0)], 0), ("X", &[("Z", 1)], 1)], &[], &p).unwrap();
-/// assert!((c - (0.7 - 0.2)).abs() < 1e-9);
-/// ```
-///
-/// # Errors
-///
-/// [`ParametricError::NotIdentifiable`] when Algorithm 67 fails,
-/// [`ParametricError::Identification`] when a reduced factor is not
-/// identifiable (test both with
-/// [`ParametricError::is_not_identifiable`]), [`ParametricError::InvalidInput`]
-/// when `given` has probability zero, and evaluation errors.
-pub fn m_id(
-    cgma: &Cgma,
-    events: &[Event<'_>],
-    given: &[Event<'_>],
-    p: &Dataset,
-) -> Result<f64, ParametricError> {
-    let own = |e: &[Event<'_>]| -> Vec<(String, BTreeMap<String, u8>, u8)> {
-        e.iter()
-            .map(|(v, x, val)| {
-                (
-                    (*v).to_string(),
-                    x.iter().map(|(k, l)| ((*k).to_string(), *l)).collect(),
-                    *val,
-                )
-            })
-            .collect()
-    };
-    let mut all = own(events);
-    all.extend(own(given));
-    let num = cgma.joint(&all, p)?;
-    if given.is_empty() {
-        return Ok(num);
+impl Cgma {
+    /// M-ID: `P(events | given)` under the CGMA, from the observational
+    /// distribution `p` (exact table or sample; levels `"0"`/`"1"`).
+    ///
+    /// Each event is `(variable, intervention, value)`; `given` holds natural
+    /// (factual) or counterfactual events too. Each joint is expanded into
+    /// ctf-factors over the counterfactual parents (CTF-FACTOR), each factor is
+    /// reduced by Algorithm 67, and each reduced factor is identified by C-INFER
+    /// (chapter 5) and evaluated on `p`.
+    ///
+    /// ```
+    /// use why_data::fairness::Dataset;
+    /// use why_data::graph::dseparation::Admg;
+    /// use why_data::parametric::{Cgma, Sign};
+    ///
+    /// // The IV graph with P(X = 1 | z) = 0.2 + 0.5 z for compliers; data:
+    /// // P(Z, X, Y) for a model where X = 1 iff z-compliant or always-taker.
+    /// let mut g = Admg::new();
+    /// g.directed("Z", "X");
+    /// g.directed("X", "Y");
+    /// g.bidirected("X", "Y");
+    /// let cgma = Cgma::new(&g, &[("Z", "X", Sign::Positive)]).unwrap();
+    /// let rows = [["0", "0", "0"], ["0", "1", "1"], ["1", "1", "1"], ["1", "0", "0"]];
+    /// let p = Dataset::from_records(["Z", "X", "Y"], rows)
+    ///     .unwrap()
+    ///     .with_weights(vec![0.4, 0.1, 0.35, 0.15])
+    ///     .unwrap();
+    /// // The share of compliers, P(X_{z0} = 0, X_{z1} = 1) = P(x1 | z1) − P(x1 | z0).
+    /// let c = cgma.m_id(&[("X", &[("Z", 0)], 0), ("X", &[("Z", 1)], 1)], &[], &p).unwrap();
+    /// assert!((c - (0.7 - 0.2)).abs() < 1e-9);
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`ParametricError::NotIdentifiable`] when Algorithm 67 fails,
+    /// [`ParametricError::Identification`] when a reduced factor is not
+    /// identifiable (test both with
+    /// [`ParametricError::is_not_identifiable`]), [`ParametricError::InvalidInput`]
+    /// when `given` has probability zero, and evaluation errors.
+    pub fn m_id(
+        &self,
+        events: &[Event<'_>],
+        given: &[Event<'_>],
+        p: &Dataset,
+    ) -> Result<f64, ParametricError> {
+        let own = |e: &[Event<'_>]| -> Vec<(String, BTreeMap<String, u8>, u8)> {
+            e.iter()
+                .map(|(v, x, val)| {
+                    (
+                        (*v).to_string(),
+                        x.iter().map(|(k, l)| ((*k).to_string(), *l)).collect(),
+                        *val,
+                    )
+                })
+                .collect()
+        };
+        let mut all = own(events);
+        all.extend(own(given));
+        let num = self.joint(&all, p)?;
+        if given.is_empty() {
+            return Ok(num);
+        }
+        let den = self.joint(&own(given), p)?;
+        if den <= 0.0 {
+            return Err(ParametricError::InvalidInput(
+                "the conditioning event has probability zero".into(),
+            ));
+        }
+        Ok(num / den)
     }
-    let den = cgma.joint(&own(given), p)?;
-    if den <= 0.0 {
-        return Err(ParametricError::InvalidInput(
-            "the conditioning event has probability zero".into(),
-        ));
-    }
-    Ok(num / den)
 }

@@ -6,7 +6,7 @@ covers both halves of chapter 19. It adds no dependency and builds for WASM.
 | File | Book |
 | --- | --- |
 | [linear.rs](../../crates/why-data/src/parametric/linear.rs) | Secs. 19.2–19.5: `LinearScm`, `Covariance`, `single_door`, `back_door`, `conditional_instrument`, `generic_rank`, `instrumental_set` (Alg. 66) |
-| [monotone.rs](../../crates/why-data/src/parametric/monotone.rs) | Sec. 19.7: `Cgma`, `CtfTerm`, `m_reduce` (Alg. 67), `m_id` |
+| [monotone.rs](../../crates/why-data/src/parametric/monotone.rs) | Sec. 19.7: `Cgma`, `CtfTerm`, `Cgma::m_reduce` (Alg. 67), `Cgma::m_id` |
 | [tests.rs](../../crates/why-data/src/parametric/tests.rs) | book examples plus random-model soundness tests |
 
 ## Linear part
@@ -34,7 +34,7 @@ covers both halves of chapter 19. It adds no dependency and builds for WASM.
 
 - **Binary only.** Levels are 0 and 1, and the data columns hold `"0"` and
   `"1"`.
-- **`m_id` pipeline:**
+- **`Cgma::m_id` pipeline:**
   1. CTF-FACTOR expands each joint over the counterfactual parents.
   2. `m_reduce` (Alg. 67) reduces every factor.
   3. `ctf_infer` (chapter 5) identifies each reduced factor.

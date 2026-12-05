@@ -20,7 +20,7 @@ use why_data::fairness::Dataset;
 use why_data::graph::dseparation::Admg;
 use why_data::parametric::{
     Cgma, Event, LinearScm, Sign, back_door, conditional_instrument, generic_rank,
-    instrumental_set, m_id, single_door,
+    instrumental_set, single_door,
 };
 
 fn graph(directed: &[(&str, &str)], bidirected: &[(&str, &str)]) -> Admg {
@@ -179,8 +179,8 @@ fn part2() {
         &[],
     );
     let cgma = Cgma::new(&g, &[("X", "M", Sign::Positive)]).unwrap();
-    let te = m_id(&cgma, &[("Y", &[("X", 1)], 1)], &[], &p).unwrap()
-        - m_id(&cgma, &[("Y", &[("X", 0)], 1)], &[], &p).unwrap();
+    let te = cgma.m_id(&[("Y", &[("X", 1)], 1)], &[], &p).unwrap()
+        - cgma.m_id(&[("Y", &[("X", 0)], 1)], &[], &p).unwrap();
     println!(
         "total effect of sex on income: {te:.3} (the book reports 0.175 from a sample; exactly 0.205)"
     );
@@ -188,15 +188,14 @@ fn part2() {
     for z in 0..2u8 {
         for m in 0..2u8 {
             let given: [Event<'_>; 2] = [("Z", &[], z), ("M", &[], m)];
-            let te_zm = m_id(&cgma, &[("Y", &[("X", 1)], 1)], &given, &p).unwrap()
-                - m_id(&cgma, &[("Y", &[("X", 0)], 1)], &given, &p).unwrap();
+            let te_zm = cgma.m_id(&[("Y", &[("X", 1)], 1)], &given, &p).unwrap()
+                - cgma.m_id(&[("Y", &[("X", 0)], 1)], &given, &p).unwrap();
             let tv = py[usize::from(z)][1][usize::from(m)] - py[usize::from(z)][0][usize::from(m)];
             println!("  z = {z}, m = {m}: (z, m)-TE = {te_zm:+.3}, naive (z, m)-TV = {tv:+.3}");
         }
     }
     let plain = Cgma::new(&g, &[]).unwrap();
-    let refused = m_id(
-        &plain,
+    let refused = plain.m_id(
         &[("Y", &[("X", 1)], 1)],
         &[("Z", &[], 1), ("M", &[], 1)],
         &p,
@@ -217,8 +216,7 @@ fn part2() {
         .unwrap()
         .with_weights(vec![0.4, 0.1, 0.35, 0.15])
         .unwrap();
-    let compliers = m_id(
-        &cg,
+    let compliers = cg.m_id(
         &[("X", &[("Z", 0)], 0), ("X", &[("Z", 1)], 1)],
         &[],
         &piv,

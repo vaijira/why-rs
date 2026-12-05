@@ -92,7 +92,7 @@
 //!   (Thm 9.5.4) and [`causal_mwal`] (Prop. 9.5.5).
 //! * **Causal game theory (Sec. 9.6).** [`Bimatrix`] finds Nash equilibria
 //!   by support enumeration. [`CausalGame`] builds a causal normal form game
-//!   from an SCM (Def. 9.6.6). [`learn_cne`] is Algorithm 30 and
+//!   from an SCM (Def. 9.6.6). [`LayeredGame::learn_cne`] is Algorithm 30 and
 //!   [`ctf_nash_learning`] Algorithm 31.
 //!
 //! Chapter 9 departures and errata:
@@ -160,7 +160,7 @@ pub use ctf::{
 };
 pub use games::{
     ActionSpace, Bimatrix, CausalGame, CausalNash, Components, CtfGameSample, CtfNashLearned, Equilibrium,
-    Layer, LayeredGame, Strategy, ctf_nash_learning, learn_cne,
+    Layer, LayeredGame, Strategy, ctf_nash_learning,
 };
 pub use imitation::{
     ConditionalPolicy, ConditionalRule, ImitationCondition, ImitationReport, ImitationStage,

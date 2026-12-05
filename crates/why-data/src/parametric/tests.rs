@@ -472,11 +472,11 @@ fn late_under_monotonicity() {
         let cgma = Cgma::new(&g, &[("Z", "X", Sign::Positive)]).unwrap();
         for y in [0, 1] {
             let ev: [Event<'_>; 1] = [("Y", &[("X", 1)], y)];
-            let est = m_id(&cgma, &ev, &compliers, &p).unwrap();
+            let est = cgma.m_id(&ev, &compliers, &p).unwrap();
             assert!((est - m.truth(&ev, &compliers)).abs() < 1e-9, "seed {seed}");
         }
         let plain = Cgma::new(&g, &[]).unwrap();
-        assert!(m_id(&plain, &compliers, &[], &p).unwrap_err().is_not_identifiable());
+        assert!(plain.m_id(&compliers, &[], &p).unwrap_err().is_not_identifiable());
     }
 }
 
@@ -526,7 +526,7 @@ fn section_19_7_6_2_fair_machine_learning() {
         .unwrap();
     let g = fairness();
     let cgma = Cgma::new(&g, &[("X", "M", Sign::Positive)]).unwrap();
-    let ey = |x: u8| m_id(&cgma, &[("Y", &[("X", x)], 1)], &[], &p).unwrap();
+    let ey = |x: u8| cgma.m_id(&[("Y", &[("X", x)], 1)], &[], &p).unwrap();
     // The adjustment formula Σ_z P(z) Σ_m P(y | z, x, m) P(m | z, x).
     let adjust = |x: usize| -> f64 {
         (0..2)
@@ -556,7 +556,7 @@ fn section_19_7_6_2_fair_machine_learning() {
                 num / den
             };
             let given: [Event<'_>; 2] = [("Z", &[], z as u8), ("M", &[], m)];
-            let est = |x: u8| m_id(&cgma, &[("Y", &[("X", x)], 1)], &given, &p).unwrap();
+            let est = |x: u8| cgma.m_id(&[("Y", &[("X", x)], 1)], &given, &p).unwrap();
             assert!(
                 (est(1) - est(0) - (truth(1) - truth(0))).abs() < 1e-9,
                 "z {z} m {m}"
@@ -566,8 +566,7 @@ fn section_19_7_6_2_fair_machine_learning() {
     // Without monotonicity of X -> M it is not identified.
     let plain = Cgma::new(&g, &[]).unwrap();
     assert!(
-        m_id(
-            &plain,
+        plain.m_id(
             &[("Y", &[("X", 1)], 1)],
             &[("Z", &[], 1), ("M", &[], 1)],
             &p
@@ -608,7 +607,7 @@ fn probability_of_necessity_under_monotonicity() {
         let p = m.observational();
         let ev: [Event<'_>; 1] = [("Y", &[("X", 0)], 0)];
         let given: [Event<'_>; 2] = [("X", &[], 1), ("Y", &[], 1)];
-        let est = m_id(&cgma, &ev, &given, &p).unwrap();
+        let est = cgma.m_id(&ev, &given, &p).unwrap();
         assert!((est - m.truth(&ev, &given)).abs() < 1e-9, "seed {seed}");
     }
     // With M -> Y non-monotone it is not identified.
@@ -620,8 +619,7 @@ fn probability_of_necessity_under_monotonicity() {
     let m = Monotone::new(&g, &[("X", "M"), ("X", "Y")], 3);
     let ev: [Event<'_>; 1] = [("Y", &[("X", 0)], 0)];
     assert!(
-        m_id(
-            &partial,
+        partial.m_id(
             &ev,
             &[("X", &[], 1), ("Y", &[], 1)],
             &m.observational()
@@ -679,7 +677,7 @@ fn m_id_is_sound_on_random_monotone_scms() {
             (vec![("D", &x, d), ("C", &x2, d2)], vec![]),
         ];
         for (ev, given) in queries {
-            match m_id(&cgma, &ev, &given, &p) {
+            match cgma.m_id(&ev, &given, &p) {
                 Ok(est) => {
                     assert!(
                         (est - m.truth(&ev, &given)).abs() < 1e-8,

@@ -193,58 +193,60 @@ impl Arms {
     }
 }
 
-/// Algorithm 70 (MAB-OPT) with Thompson sampling as the solver. Each
-/// round draws a new unit and observes `(z, x')`. It picks `x''` from the
-/// D-arms of `(z, x')` and reads `D_{x''}` through `CTF-WRITE(x'' → D)`.
-/// Then it picks `x` from the Y-arms of `(z, x', x'', d)`, reads `Y_x`
-/// through `CTF-WRITE(x → Y)`, and updates both bandits with `y`.
-///
-/// The hot start from `P(v)` (line 7) is left out: every arm starts from a
-/// uniform prior.
-///
-/// ```
-/// use why_data::hierarchy::{MabScm, MabUnit, mab_opt};
-///
-/// // A deterministic unit type: always rewarded by x = 1.
-/// let unit = MabUnit { p: 1.0, z: 0, x: 0, d: [0, 0], y: [0, 1] };
-/// let run = mab_opt(&MabScm::new(vec![unit]).unwrap(), 500, 7);
-/// assert!(run.mean(250, 500) > 0.95);
-/// ```
-#[must_use]
-pub fn mab_opt(scm: &MabScm, rounds: usize, seed: u64) -> MabRun {
-    let mut rng = SplitMix64::new(seed);
-    let mut d_arms: HashMap<(u8, u8), Arms> = HashMap::new();
-    let mut y_arms: HashMap<(u8, u8, usize, u8), Arms> = HashMap::new();
-    let mut rewards = Vec::with_capacity(rounds);
-    for _ in 0..rounds {
-        let u = scm.draw(&mut rng);
-        let da = d_arms.entry((u.z, u.x)).or_default();
-        let xs = da.pick(&mut rng);
-        let d = u.d[xs];
-        let ya = y_arms.entry((u.z, u.x, xs, d)).or_default();
-        let x = ya.pick(&mut rng);
-        let y = u.y[x];
-        ya.update(x, y);
-        d_arms.get_mut(&(u.z, u.x)).expect("inserted").update(xs, y);
-        rewards.push(y);
+impl MabScm {
+    /// Algorithm 70 (MAB-OPT) with Thompson sampling as the solver. Each
+    /// round draws a new unit and observes `(z, x')`. It picks `x''` from the
+    /// D-arms of `(z, x')` and reads `D_{x''}` through `CTF-WRITE(x'' → D)`.
+    /// Then it picks `x` from the Y-arms of `(z, x', x'', d)`, reads `Y_x`
+    /// through `CTF-WRITE(x → Y)`, and updates both bandits with `y`.
+    ///
+    /// The hot start from `P(v)` (line 7) is left out: every arm starts from a
+    /// uniform prior.
+    ///
+    /// ```
+    /// use why_data::hierarchy::{MabScm, MabUnit};
+    ///
+    /// // A deterministic unit type: always rewarded by x = 1.
+    /// let unit = MabUnit { p: 1.0, z: 0, x: 0, d: [0, 0], y: [0, 1] };
+    /// let run = MabScm::new(vec![unit]).unwrap().mab_opt(500, 7);
+    /// assert!(run.mean(250, 500) > 0.95);
+    /// ```
+    #[must_use]
+    pub fn mab_opt(&self, rounds: usize, seed: u64) -> MabRun {
+        let mut rng = SplitMix64::new(seed);
+        let mut d_arms: HashMap<(u8, u8), Arms> = HashMap::new();
+        let mut y_arms: HashMap<(u8, u8, usize, u8), Arms> = HashMap::new();
+        let mut rewards = Vec::with_capacity(rounds);
+        for _ in 0..rounds {
+            let u = self.draw(&mut rng);
+            let da = d_arms.entry((u.z, u.x)).or_default();
+            let xs = da.pick(&mut rng);
+            let d = u.d[xs];
+            let ya = y_arms.entry((u.z, u.x, xs, d)).or_default();
+            let x = ya.pick(&mut rng);
+            let y = u.y[x];
+            ya.update(x, y);
+            d_arms.get_mut(&(u.z, u.x)).expect("inserted").update(xs, y);
+            rewards.push(y);
+        }
+        MabRun { rewards }
     }
-    MabRun { rewards }
-}
 
-/// The standard L2 baseline: Thompson sampling on `E[Y_x | z]`, choosing
-/// `do(x)` from the context alone.
-#[must_use]
-pub fn mab_int(scm: &MabScm, rounds: usize, seed: u64) -> MabRun {
-    let mut rng = SplitMix64::new(seed);
-    let mut arms: HashMap<u8, Arms> = HashMap::new();
-    let mut rewards = Vec::with_capacity(rounds);
-    for _ in 0..rounds {
-        let u = scm.draw(&mut rng);
-        let a = arms.entry(u.z).or_default();
-        let x = a.pick(&mut rng);
-        let y = u.y[x];
-        a.update(x, y);
-        rewards.push(y);
+    /// The standard L2 baseline: Thompson sampling on `E[Y_x | z]`, choosing
+    /// `do(x)` from the context alone.
+    #[must_use]
+    pub fn mab_int(&self, rounds: usize, seed: u64) -> MabRun {
+        let mut rng = SplitMix64::new(seed);
+        let mut arms: HashMap<u8, Arms> = HashMap::new();
+        let mut rewards = Vec::with_capacity(rounds);
+        for _ in 0..rounds {
+            let u = self.draw(&mut rng);
+            let a = arms.entry(u.z).or_default();
+            let x = a.pick(&mut rng);
+            let y = u.y[x];
+            a.update(x, y);
+            rewards.push(y);
+        }
+        MabRun { rewards }
     }
-    MabRun { rewards }
 }

@@ -19,7 +19,7 @@ use why_data::graph::cinfer::counterfactual::{CtfQuery, ctf_infer};
 use why_data::graph::dseparation::Admg;
 use why_data::hierarchy::{
     Eci, Layer, MabScm, MabUnit, Term, ag_construct, ctf_realize, fisher_actions, layer,
-    layer225_actions, mab_int, mab_opt, maximal_actions, swig,
+    layer225_actions, maximal_actions, swig,
 };
 
 fn graph(directed: &[(&str, &str)], bidirected: &[(&str, &str)]) -> Admg {
@@ -161,8 +161,8 @@ fn part3() {
     assert!((s.opt - 0.80).abs() < 1e-9 && (s.ett - 0.75).abs() < 1e-9);
     let (rounds, seeds) = (6000, 20u64);
     let mean = |f: &dyn Fn(u64) -> f64| (0..seeds).map(f).sum::<f64>() / seeds as f64;
-    let opt = mean(&|seed| mab_opt(&scm, rounds, seed).mean(rounds / 2, rounds));
-    let int = mean(&|seed| mab_int(&scm, rounds, seed).mean(rounds / 2, rounds));
+    let opt = mean(&|seed| scm.mab_opt(rounds, seed).mean(rounds / 2, rounds));
+    let int = mean(&|seed| scm.mab_int(rounds, seed).mean(rounds / 2, rounds));
     println!(
         "Thompson sampling, mean reward over rounds {}..{rounds} ({seeds} runs): MAB-OPT {opt:.3}, L2 {int:.3}",
         rounds / 2

@@ -204,7 +204,7 @@ impl Bimatrix {
         }
     }
 
-    /// The equilibrium [`learn_cne`] uses for a game's value: the first pure
+    /// The equilibrium [`LayeredGame::learn_cne`] uses for a game's value: the first pure
     /// equilibrium in row-major order, or else the first mixed one found.
     ///
     /// The book leaves the choice among several equilibria open (Def. 9.6.8
@@ -356,7 +356,7 @@ impl LayeredGame {
     }
 }
 
-/// The output of [`learn_cne`].
+/// The output of [`LayeredGame::learn_cne`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct CausalNash {
     /// The PCH layer selection game `L_Γ` (Def. 9.6.8).
@@ -372,70 +372,72 @@ pub struct CausalNash {
     pub equilibrium: Equilibrium,
 }
 
-/// Algorithm 30, Learn-CNE, for players whose available spaces are
-/// `available`.
-///
-/// It builds the layer selection game, whose cells are the equilibrium
-/// payoffs of the PCH projections, solves it, unions the action spaces in
-/// the support of each player's equilibrium strategy, and returns the
-/// equilibrium of that projection. Equilibria are chosen by
-/// [`Bimatrix::equilibrium`].
-///
-/// # Errors
-///
-/// As [`Bimatrix::nash_equilibria`], plus [`CrlError::InvalidInput`] if a
-/// player has no strategy in some space it may choose.
-pub fn learn_cne(
-    game: &LayeredGame,
-    available: (ActionSpace, ActionSpace),
-) -> Result<CausalNash, CrlError> {
-    let rows: Vec<ActionSpace> = available
-        .0
-        .subspaces()
-        .into_iter()
-        .filter(|s| !LayeredGame::indices(&game.row_layers, *s).is_empty())
-        .collect();
-    let cols: Vec<ActionSpace> = available
-        .1
-        .subspaces()
-        .into_iter()
-        .filter(|s| !LayeredGame::indices(&game.col_layers, *s).is_empty())
-        .collect();
-    if rows.is_empty() || cols.is_empty() {
-        return Err(CrlError::InvalidInput("a player has no strategy".into()));
-    }
-    let mut payoffs = Vec::with_capacity(rows.len());
-    for r in &rows {
-        let mut line = Vec::with_capacity(cols.len());
-        for c in &cols {
-            let sub = game.projection(*r, *c).expect("non-empty spaces");
-            line.push(sub.equilibrium()?.payoff);
+impl LayeredGame {
+    /// Algorithm 30, Learn-CNE, for players whose available spaces are
+    /// `available`.
+    ///
+    /// It builds the layer selection game, whose cells are the equilibrium
+    /// payoffs of the PCH projections, solves it, unions the action spaces in
+    /// the support of each player's equilibrium strategy, and returns the
+    /// equilibrium of that projection. Equilibria are chosen by
+    /// [`Bimatrix::equilibrium`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Bimatrix::nash_equilibria`], plus [`CrlError::InvalidInput`] if a
+    /// player has no strategy in some space it may choose.
+    pub fn learn_cne(
+        &self,
+        available: (ActionSpace, ActionSpace),
+    ) -> Result<CausalNash, CrlError> {
+        let rows: Vec<ActionSpace> = available
+            .0
+            .subspaces()
+            .into_iter()
+            .filter(|s| !LayeredGame::indices(&self.row_layers, *s).is_empty())
+            .collect();
+        let cols: Vec<ActionSpace> = available
+            .1
+            .subspaces()
+            .into_iter()
+            .filter(|s| !LayeredGame::indices(&self.col_layers, *s).is_empty())
+            .collect();
+        if rows.is_empty() || cols.is_empty() {
+            return Err(CrlError::InvalidInput("a player has no strategy".into()));
         }
-        payoffs.push(line);
+        let mut payoffs = Vec::with_capacity(rows.len());
+        for r in &rows {
+            let mut line = Vec::with_capacity(cols.len());
+            for c in &cols {
+                let sub = self.projection(*r, *c).expect("non-empty spaces");
+                line.push(sub.equilibrium()?.payoff);
+            }
+            payoffs.push(line);
+        }
+        let selection = Bimatrix::new(
+            rows.iter().map(ToString::to_string).collect(),
+            cols.iter().map(ToString::to_string).collect(),
+            payoffs,
+        )?;
+        let selection_equilibrium = selection.equilibrium()?;
+        let (rs, cs) = selection_equilibrium.support();
+        let union = |layers: &[Layer], spaces: &[ActionSpace], picked: &[usize]| -> Vec<usize> {
+            (0..layers.len())
+                .filter(|i| picked.iter().any(|&p| spaces[p].contains(layers[*i])))
+                .collect()
+        };
+        let r_idx = union(&self.row_layers, &rows, &rs);
+        let c_idx = union(&self.col_layers, &cols, &cs);
+        let projected = self.game.restrict(&r_idx, &c_idx);
+        let equilibrium = projected.equilibrium()?;
+        Ok(CausalNash {
+            selection,
+            selection_equilibrium,
+            strategies: (r_idx, c_idx),
+            game: projected,
+            equilibrium,
+        })
     }
-    let selection = Bimatrix::new(
-        rows.iter().map(ToString::to_string).collect(),
-        cols.iter().map(ToString::to_string).collect(),
-        payoffs,
-    )?;
-    let selection_equilibrium = selection.equilibrium()?;
-    let (rs, cs) = selection_equilibrium.support();
-    let union = |layers: &[Layer], spaces: &[ActionSpace], picked: &[usize]| -> Vec<usize> {
-        (0..layers.len())
-            .filter(|i| picked.iter().any(|&p| spaces[p].contains(layers[*i])))
-            .collect()
-    };
-    let r_idx = union(&game.row_layers, &rows, &rs);
-    let c_idx = union(&game.col_layers, &cols, &cs);
-    let projected = game.game.restrict(&r_idx, &c_idx);
-    let equilibrium = projected.equilibrium()?;
-    Ok(CausalNash {
-        selection,
-        selection_equilibrium,
-        strategies: (r_idx, c_idx),
-        game: projected,
-        equilibrium,
-    })
 }
 
 /// A map `h : D(X) → D(X)` from the intuition to the action, as the image of
@@ -621,9 +623,9 @@ impl CausalGame {
     ///
     /// # Errors
     ///
-    /// As [`learn_cne`].
+    /// As [`LayeredGame::learn_cne`].
     pub fn causal_nash(&self, available: (ActionSpace, ActionSpace)) -> Result<CausalNash, CrlError> {
-        learn_cne(&self.layered, available)
+        self.layered.learn_cne(available)
     }
 }
 
@@ -679,7 +681,7 @@ pub struct CtfNashLearned {
 /// # Errors
 ///
 /// [`CrlError::InvalidInput`] for empty data or an empty domain, and as
-/// [`learn_cne`].
+/// [`LayeredGame::learn_cne`].
 pub fn ctf_nash_learning(
     samples: &[CtfGameSample],
     domain1: &[String],
@@ -815,7 +817,7 @@ pub fn ctf_nash_learning(
         fs.iter().map(|s| s.layer).collect(),
         gs.iter().map(|s| s.layer).collect(),
     )?;
-    let cne = learn_cne(&game, (ActionSpace::L3, ActionSpace::L3))?;
+    let cne = game.learn_cne((ActionSpace::L3, ActionSpace::L3))?;
     let components = resolved
         .into_iter()
         .map(|((a, b, c), v)| ((domain1[a].clone(), domain1[b].clone(), domain2[c].clone()), v))

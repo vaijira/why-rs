@@ -450,8 +450,8 @@ fn counterfactual_strategies_dominate() {
     }
     let (mut opt, mut int) = (0.0, 0.0);
     for seed in 0..10 {
-        opt += mab_opt(&experiment3(), 6000, seed).mean(3000, 6000) / 10.0;
-        int += mab_int(&experiment3(), 6000, seed).mean(3000, 6000) / 10.0;
+        opt += experiment3().mab_opt(6000, seed).mean(3000, 6000) / 10.0;
+        int += experiment3().mab_int(6000, seed).mean(3000, 6000) / 10.0;
     }
     assert!(opt > 0.77 && int < 0.72, "{opt} {int}");
 }
