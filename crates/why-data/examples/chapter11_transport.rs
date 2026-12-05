@@ -29,14 +29,14 @@ use why_data::transport::{
 };
 
 fn diagram(directed: &[(&str, &str)], bidirected: &[(&str, &str)]) -> Admg {
-    let mut g = Admg::new();
-    for (a, b) in directed {
-        g.directed(a, b);
+    let mut graph = Admg::new();
+    for (from, to) in directed {
+        graph.directed(from, to);
     }
-    for (a, b) in bidirected {
-        g.bidirected(a, b);
+    for (from, to) in bidirected {
+        graph.bidirected(from, to);
     }
-    g
+    graph
 }
 
 /// A small deterministic generator, so the example needs no dependency.
@@ -45,25 +45,25 @@ struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
+        let mut mixed = self.0;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        mixed ^ (mixed >> 31)
     }
 
     fn unit(&mut self) -> f64 {
         (self.next() >> 11) as f64 / (1u64 << 53) as f64
     }
 
-    fn below(&mut self, n: u64) -> i64 {
-        (self.next() % n) as i64
+    fn below(&mut self, bound: u64) -> i64 {
+        (self.next() % bound) as i64
     }
 }
 
-fn sample(header: &[&str], n: usize, seed: u64, mut row: impl FnMut(&mut Rng) -> Vec<i64>) -> Dataset {
+fn sample(header: &[&str], count: usize, seed: u64, mut row: impl FnMut(&mut Rng) -> Vec<i64>) -> Dataset {
     let mut rng = Rng(seed);
-    let rows: Vec<Vec<String>> = (0..n)
-        .map(|_| row(&mut rng).into_iter().map(|v| v.to_string()).collect())
+    let rows: Vec<Vec<String>> = (0..count)
+        .map(|_| row(&mut rng).into_iter().map(|value| value.to_string()).collect())
         .collect();
     Dataset::from_records(header.iter().copied(), rows).unwrap()
 }
@@ -72,47 +72,47 @@ fn direct_transportability() {
     println!("1. Direct transportability");
 
     // Ex. 11.5 (Fig. 11.15(b)): only P(Y | X, Z) and P(Y | X) transport.
-    let g = diagram(&[("X", "Y"), ("Z", "Y"), ("Y", "R")], &[]);
-    let d = SelectionDiagram::new(g).with_source("1", &["X", "R"]).unwrap();
-    let found = list_dtr_dist(&d, "1", "Y", &["X", "Z", "R"]).unwrap();
-    for x in &found {
-        println!("  P*(Y | {}) = P(Y | {})", x.join(", "), x.join(", "));
+    let graph = diagram(&[("X", "Y"), ("Z", "Y"), ("Y", "R")], &[]);
+    let selection = SelectionDiagram::new(graph).with_source("1", &["X", "R"]).unwrap();
+    let found = list_dtr_dist(&selection, "1", "Y", &["X", "Z", "R"]).unwrap();
+    for set in &found {
+        println!("  P*(Y | {}) = P(Y | {})", set.join(", "), set.join(", "));
     }
     assert_eq!(found.len(), 2);
 
     // Fig. 11.8 with k = 4: 3^4 separators.
-    let mut g = Admg::new();
+    let mut graph = Admg::new();
     let mut first = Vec::new();
     let mut all = Vec::new();
-    for i in 1..=4 {
-        let (a, b) = (format!("X{i}1"), format!("X{i}2"));
-        g.directed(&a, &b);
-        g.directed(&b, "Y");
-        first.push(a.clone());
-        all.push(a);
-        all.push(b);
+    for index in 1..=4 {
+        let (upstream, downstream) = (format!("X{index}1"), format!("X{index}2"));
+        graph.directed(&upstream, &downstream);
+        graph.directed(&downstream, "Y");
+        first.push(upstream.clone());
+        all.push(upstream);
+        all.push(downstream);
     }
-    fn refs(v: &[String]) -> Vec<&str> {
-        v.iter().map(String::as_str).collect()
+    fn refs(names: &[String]) -> Vec<&str> {
+        names.iter().map(String::as_str).collect()
     }
-    let d = SelectionDiagram::new(g).with_source("1", &refs(&first)).unwrap();
-    let n = list_dtr_dist(&d, "1", "Y", &refs(&all)).unwrap().len();
-    println!("  Fig. 11.8, k = 4: {n} directly transportable sets (3^4 = 81)");
-    assert_eq!(n, 81);
+    let selection = SelectionDiagram::new(graph).with_source("1", &refs(&first)).unwrap();
+    let count = list_dtr_dist(&selection, "1", "Y", &refs(&all)).unwrap().len();
+    println!("  Fig. 11.8, k = 4: {count} directly transportable sets (3^4 = 81)");
+    assert_eq!(count, 81);
 }
 
 fn feature_sets() {
     println!("2. Transportable feature sets (Score-TR)");
     // Ex. 11.12 (Fig. 11.13): two overlaid copies of Fig. 11.12(a).
-    let g = diagram(
+    let graph = diagram(
         &[("X1", "Y"), ("Y", "X2"), ("X3", "X4"), ("X5", "Y"), ("Y", "X6"), ("X7", "X8")],
         &[("X3", "X2"), ("X7", "X6")],
     );
-    let d = SelectionDiagram::new(g)
+    let selection = SelectionDiagram::new(graph)
         .with_source("1", &["X1", "X3", "X5", "X7"])
         .unwrap();
     let features = ["X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8"];
-    let sets = transportable_feature_sets(&d, &features, "Y").unwrap();
+    let sets = transportable_feature_sets(&selection, &features, "Y").unwrap();
     // Each copy of Fig. 11.12(a) has five transportable sets, so the overlay
     // has 25. Fig. 11.14's caption reports 15 for the book's figure, whose
     // edges the text does not give; the four maximal sets match Ex. 11.12.
@@ -120,19 +120,19 @@ fn feature_sets() {
         "  {} of 256 feature sets are transportable; the maximal ones:",
         sets.transportable.len()
     );
-    for m in &sets.maximal {
-        println!("    {{{}}}", m.join(", "));
+    for maximal_set in &sets.maximal {
+        println!("    {{{}}}", maximal_set.join(", "));
     }
     assert_eq!(sets.maximal.len(), 4);
     // The full set is not: S → X3 ↔ X2 ← Y opens once X2 and X4 are given.
-    assert!(score_tr(&d, &features, "Y").is_err());
+    assert!(score_tr(&selection, &features, "Y").is_err());
 }
 
 fn representations() {
     println!("3. Representations");
     // Ex. 11.18: R = ⟨β·X1:3, X1 + … + X6⟩ with an injective integer β.
     let names = ["X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8", "X9"];
-    let phi = |x: &[i64]| (x[0] + 2 * x[1] + 4 * x[2], x[..6].iter().sum::<i64>());
+    let phi = |values: &[i64]| (values[0] + 2 * values[1] + 4 * values[2], values[..6].iter().sum::<i64>());
     let rep = Representation::classify(&names, &vec![vec![0, 1]; 9], phi).unwrap();
     println!(
         "  Ex. 11.18: det = {:?}, cons = {:?}, free = {:?}",
@@ -143,18 +143,18 @@ fn representations() {
     assert_eq!(rep.free(), ["X7", "X8", "X9"]);
 
     // Ex. 11.20: R = ⟨X1X2X3/X4, X1X2/(X3X4), X2X3/(X1X4)⟩ over {1, 2, 3}.
-    let reduce = |n: i64, d: i64| {
-        let (mut a, mut b) = (n, d);
-        while b != 0 {
-            (a, b) = (b, a % b);
+    let reduce = |numerator: i64, denominator: i64| {
+        let (mut gcd, mut remainder) = (numerator, denominator);
+        while remainder != 0 {
+            (gcd, remainder) = (remainder, gcd % remainder);
         }
-        (n / a, d / a)
+        (numerator / gcd, denominator / gcd)
     };
-    let phi = |x: &[i64]| {
+    let phi = |values: &[i64]| {
         (
-            reduce(x[0] * x[1] * x[2], x[3]),
-            reduce(x[0] * x[1], x[2] * x[3]),
-            reduce(x[1] * x[2], x[0] * x[3]),
+            reduce(values[0] * values[1] * values[2], values[3]),
+            reduce(values[0] * values[1], values[2] * values[3]),
+            reduce(values[1] * values[2], values[0] * values[3]),
         )
     };
     let names = ["X1", "X2", "X3", "X4"];
@@ -166,53 +166,53 @@ fn representations() {
     );
     assert_eq!(rep.determined(), ["X1", "X3"]);
 
-    let g = diagram(&[("X1", "Y"), ("X3", "Y"), ("Y", "X2")], &[("X4", "Y")]);
-    let d = SelectionDiagram::new(g)
+    let graph = diagram(&[("X1", "Y"), ("X3", "Y"), ("Y", "X2")], &[("X4", "Y")]);
+    let selection = SelectionDiagram::new(graph)
         .with_source("1", &["X4"])
         .unwrap()
         .with_source("2", &["X2"])
         .unwrap();
-    let aug = d.augment("R+", &rep.constrained()).unwrap();
-    let s = score_tr(&aug, &["X1", "X3", "R+"], "Y").unwrap();
-    println!("  l_φ(r) = P*(y | x1, x3, r†) = {}", s.estimand);
+    let aug = selection.augment("R+", &rep.constrained()).unwrap();
+    let score = score_tr(&aug, &["X1", "X3", "R+"], "Y").unwrap();
+    println!("  l_φ(r) = P*(y | x1, x3, r†) = {}", score.estimand);
 }
 
 fn partial_observability() {
     println!("4. Partial observability");
     // Ex. 11.31: X → Z → R → Y with R differing; the target measures Z, R.
-    let g = diagram(&[("X", "Z"), ("Z", "R"), ("R", "Y")], &[]);
-    let d = SelectionDiagram::new(g).with_source("1", &["R"]).unwrap();
-    let e = statistical_transport(&d, &["X"], "Y", &["Z", "R"]).unwrap();
-    println!("  Ex. 11.31: P*(y | x) = {e}");
+    let graph = diagram(&[("X", "Z"), ("Z", "R"), ("R", "Y")], &[]);
+    let selection = SelectionDiagram::new(graph).with_source("1", &["R"]).unwrap();
+    let estimand = statistical_transport(&selection, &["X"], "Y", &["Z", "R"]).unwrap();
+    println!("  Ex. 11.31: P*(y | x) = {estimand}");
 
     // Estimate it from data: binary chains, with R's mechanism shifted.
-    let chain = |p_r: f64, seed: u64, n: usize| {
-        sample(&["X", "Z", "R", "Y"], n, seed, |r| {
-            let x = i64::from(r.unit() < 0.5);
-            let z = x ^ i64::from(r.unit() < 0.2);
-            let rr = z ^ i64::from(r.unit() < p_r);
-            let y = rr ^ i64::from(r.unit() < 0.1);
-            vec![x, z, rr, y]
+    let chain = |p_r: f64, seed: u64, count: usize| {
+        sample(&["X", "Z", "R", "Y"], count, seed, |rng| {
+            let exposure = i64::from(rng.unit() < 0.5);
+            let first_step = exposure ^ i64::from(rng.unit() < 0.2);
+            let second_step = first_step ^ i64::from(rng.unit() < p_r);
+            let outcome = second_step ^ i64::from(rng.unit() < 0.1);
+            vec![exposure, first_step, second_step, outcome]
         })
     };
     let source = chain(0.1, 1, 50_000);
     let target = chain(0.4, 2, 50_000);
     let target_w = Dataset::from_records(
         ["Z", "R"],
-        (0..target.len()).map(|i| [target.value("Z", i).unwrap(), target.value("R", i).unwrap()]),
+        (0..target.len()).map(|row| [target.value("Z", row).unwrap(), target.value("R", row).unwrap()]),
     )
     .unwrap();
     let dists = EmpiricalDistributions::new()
         .with(Domain::source("1"), &source)
         .with(Domain::Target, &target_w);
-    let at = [("X", "1"), ("Y", "1")];
-    let plug_in = e.evaluate(&dists, &at).unwrap();
+    let assignment = [("X", "1"), ("Y", "1")];
+    let plug_in = estimand.evaluate(&dists, &assignment).unwrap();
     let naive = Estimand::p(Domain::source("1"), &["Y"], &["X"])
-        .evaluate(&dists, &at)
+        .evaluate(&dists, &assignment)
         .unwrap();
     // The truth from the mechanisms: Y = X ⊕ e_Z ⊕ e_R ⊕ e_Y, so
     // P*(Y = 1 | X = 1) is the chance that the three flips cancel.
-    let flip = |a: f64, b: f64| a * (1.0 - b) + b * (1.0 - a);
+    let flip = |first: f64, second: f64| first * (1.0 - second) + second * (1.0 - first);
     let truth = 1.0 - flip(flip(0.2, 0.4), 0.1);
     println!("    P*(Y=1 | X=1): plug-in {plug_in:.4}, truth {truth:.4}, source's P(Y=1 | X=1) {naive:.4}");
     assert!((plug_in - truth).abs() < 0.02);
@@ -220,59 +220,59 @@ fn partial_observability() {
 
     // Ex. 11.34: two sources, Δ¹ = {Z, A}, Δ² = {X2, Z, Y}; the target
     // measures Z and X2.
-    let g = diagram(
+    let graph = diagram(
         &[("X2", "Z"), ("Z", "R"), ("R", "X1"), ("X2", "X1"), ("X1", "Y"), ("A", "Y")],
         &[("X1", "A")],
     );
-    let d = SelectionDiagram::new(g)
+    let selection = SelectionDiagram::new(graph)
         .with_source("1", &["Z", "A"])
         .unwrap()
         .with_source("2", &["X2", "Z", "Y"])
         .unwrap();
-    let e = statistical_transport(&d, &["X1", "X2"], "Y", &["Z", "X2"]).unwrap();
-    println!("  Ex. 11.34: P*(y | x1, x2) = {e}");
-    let e = statistical_transport(&d, &["X1", "X2"], "Y", &["R", "X2"]).unwrap();
-    println!("  Ex. 11.34 with W = {{R, X2}}: {e}");
+    let estimand = statistical_transport(&selection, &["X1", "X2"], "Y", &["Z", "X2"]).unwrap();
+    println!("  Ex. 11.34: P*(y | x1, x2) = {estimand}");
+    let estimand = statistical_transport(&selection, &["X1", "X2"], "Y", &["R", "X2"]).unwrap();
+    println!("  Ex. 11.34 with W = {{R, X2}}: {estimand}");
 }
 
 fn data_driven_and_adaptation() {
     println!("5. Data-driven invariance and domain adaptation");
     // Two sources: Y ← X1 ⊕ U shared, X2 ← Y ⊕ U2 with a shifted U2.
     let source = |p_x1: f64, p_u2: f64, seed: u64| {
-        sample(&["X1", "X2", "Y"], 20_000, seed, |r| {
-            let x1 = i64::from(r.unit() < p_x1);
-            let y = x1 ^ i64::from(r.unit() < 0.2);
-            vec![x1, y ^ i64::from(r.unit() < p_u2), y]
+        sample(&["X1", "X2", "Y"], 20_000, seed, |rng| {
+            let cause = i64::from(rng.unit() < p_x1);
+            let outcome = cause ^ i64::from(rng.unit() < 0.2);
+            vec![cause, outcome ^ i64::from(rng.unit() < p_u2), outcome]
         })
     };
-    let (s1, s2) = (source(0.3, 0.1, 3), source(0.6, 0.4, 4));
-    for f in [&["X1"][..], &["X1", "X2"]] {
-        let r = source_invariance(&[&s1, &s2], f, "Y").unwrap();
+    let (source_1, source_2) = (source(0.3, 0.1, 3), source(0.6, 0.4, 4));
+    for features in [&["X1"][..], &["X1", "X2"]] {
+        let invariance = source_invariance(&[&source_1, &source_2], features, "Y").unwrap();
         println!(
             "  E[Y | {}]: max gap {:.3}, p = {:.3}",
-            f.join(", "),
-            r.max_gap,
-            r.p_value
+            features.join(", "),
+            invariance.max_gap,
+            invariance.p_value
         );
     }
-    assert!(source_invariance(&[&s1, &s2], &["X1"], "Y").unwrap().is_invariant(0.01));
-    assert!(!source_invariance(&[&s1, &s2], &["X1", "X2"], "Y").unwrap().is_invariant(0.01));
+    assert!(source_invariance(&[&source_1, &source_2], &["X1"], "Y").unwrap().is_invariant(0.01));
+    assert!(!source_invariance(&[&source_1, &source_2], &["X1", "X2"], "Y").unwrap().is_invariant(0.01));
 
     // Algorithms 34 and 35: one source shares Y's mechanism, one does not.
-    let y_of = |x: i64, r: &mut Rng| i64::from(x >= 5) ^ i64::from(r.unit() > 0.9);
-    let target = sample(&["X", "Y"], 120, 5, |r| {
-        let x = r.below(10);
-        vec![x, y_of(x, r)]
+    let y_of = |input: i64, rng: &mut Rng| i64::from(input >= 5) ^ i64::from(rng.unit() > 0.9);
+    let target = sample(&["X", "Y"], 120, 5, |rng| {
+        let input = rng.below(10);
+        vec![input, y_of(input, rng)]
     });
-    let same = sample(&["X", "Y"], 5000, 6, |r| {
-        let x = r.below(10);
-        vec![x, y_of(x, r)]
+    let same = sample(&["X", "Y"], 5000, 6, |rng| {
+        let input = rng.below(10);
+        vec![input, y_of(input, rng)]
     });
-    let other = sample(&["X", "Y"], 5000, 7, |r| vec![r.below(10), r.below(2)]);
-    let (model, j) =
+    let other = sample(&["X", "Y"], 5000, 7, |rng| vec![rng.below(10), rng.below(2)]);
+    let (model, pooled) =
         structure_informed_da(&[&same, &other], &target, &[&[], &["Y"]], &["X"], "Y", 0.5).unwrap();
     println!(
-        "  Alg. 34 pools sources {j:?}: P̂*(Y=1 | X=7) = {:.3}",
+        "  Alg. 34 pools sources {pooled:?}: P̂*(Y=1 | X=7) = {:.3}",
         model.probability(&["7"], "1")
     );
     let choice = structure_agnostic_da(&[&same, &other], &target, &["X"], "Y", 0.5, 1).unwrap();
@@ -281,14 +281,14 @@ fn data_driven_and_adaptation() {
 
     // Algorithms 36 and 37, Ex. 11.38: noisy subtraction with different
     // parents in source and target.
-    let noise = |r: &mut Rng| if r.unit() < 0.91 { 0 } else { 1 + r.below(9) };
-    let src = sample(&["X1", "X2", "X3", "Y"], 20_000, 8, |r| {
-        let x = [r.below(10), r.below(10), r.below(10)];
-        vec![x[0], x[1], x[2], (x[0] - x[1] + noise(r)).rem_euclid(10)]
+    let noise = |rng: &mut Rng| if rng.unit() < 0.91 { 0 } else { 1 + rng.below(9) };
+    let src = sample(&["X1", "X2", "X3", "Y"], 20_000, 8, |rng| {
+        let inputs = [rng.below(10), rng.below(10), rng.below(10)];
+        vec![inputs[0], inputs[1], inputs[2], (inputs[0] - inputs[1] + noise(rng)).rem_euclid(10)]
     });
-    let tgt = sample(&["X1", "X2", "X3", "Y"], 400, 9, |r| {
-        let x = [r.below(10), r.below(10), r.below(10)];
-        vec![x[0], x[1], x[2], (x[2] - x[1] + noise(r)).rem_euclid(10)]
+    let tgt = sample(&["X1", "X2", "X3", "Y"], 400, 9, |rng| {
+        let inputs = [rng.below(10), rng.below(10), rng.below(10)];
+        vec![inputs[0], inputs[1], inputs[2], (inputs[2] - inputs[1] + noise(rng)).rem_euclid(10)]
     });
     let (model, _) =
         multi_cause_da(&[&src], &tgt, &[&[]], &[&["X1", "X2"]], &["X3", "X2"], "Y", 0.5).unwrap();

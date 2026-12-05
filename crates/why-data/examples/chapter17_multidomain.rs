@@ -27,15 +27,15 @@ use why_data::graph::dseparation::Admg;
 use why_data::scm::{Dist, Model, Value, WorldId, expr};
 
 fn chain() -> Admg {
-    let mut g = Admg::new();
-    g.directed("X", "Y");
-    g.directed("Y", "Z");
-    g
+    let mut graph = Admg::new();
+    graph.directed("X", "Y");
+    graph.directed("Y", "Z");
+    graph
 }
 
 fn part1() {
     println!("== 1. Augmented selection diagrams (Exs. 17.12-17.15) ==");
-    let s: [(usize, usize, &[&str]); 1] = [(0, 1, &["X"])];
+    let selection_nodes: [(usize, usize, &[&str]); 1] = [(0, 1, &["X"])];
     let cases: [(&str, Vec<Regime<'_>>); 4] = [
         ("⟨{}¹, {}²⟩", vec![(0, &[], true), (1, &[], true)]),
         ("⟨{}¹, {Y}²⟩", vec![(0, &[], true), (1, &["Y"], true)]),
@@ -46,45 +46,45 @@ fn part1() {
         ),
     ];
     for (name, setup) in cases {
-        let (_, f, sn) = augment_selection(&chain(), &s, &setup).unwrap();
-        let fs: Vec<String> = f
+        let (_, f_nodes, s_nodes) = augment_selection(&chain(), &selection_nodes, &setup).unwrap();
+        let f_node_text: Vec<String> = f_nodes
             .iter()
-            .map(|n| format!("{} -> {{{}}}", n.name, n.targets.join(", ")))
+            .map(|node| format!("{} -> {{{}}}", node.name, node.targets.join(", ")))
             .collect();
         println!(
             "{name:<20} F-nodes: [{}]; S12 -> {{{}}}",
-            fs.join("; "),
-            sn[0].targets.join(", ")
+            f_node_text.join("; "),
+            s_nodes[0].targets.join(", ")
         );
     }
 }
 
 fn part2() {
     println!("\n== 2. Invariances and equivalence (Exs. 17.16-17.20, Thm 17.4.1) ==");
-    let g = chain();
-    let s: [(usize, usize, &[&str]); 1] = [(0, 1, &["Y"])];
+    let graph = chain();
+    let selection_nodes: [(usize, usize, &[&str]); 1] = [(0, 1, &["Y"])];
     let setup: [(usize, &[&str], bool); 3] = [(0, &[], true), (0, &["Z"], true), (1, &[], true)];
-    let mut oracle = SelectionOracle::new(g.clone(), &s, &setup).unwrap();
+    let mut oracle = SelectionOracle::new(graph.clone(), &selection_nodes, &setup).unwrap();
     println!(
         "P¹(Y) = P¹_Z(Y): {}; P¹_Z(Y | X, Z) = P²(Y | X, Z): {}",
         oracle.invariant(0, 1, "Y", &[]).unwrap(),
         oracle.invariant(1, 2, "Y", &["X", "Z"]).unwrap()
     );
     let none: [(usize, usize, &[&str]); 0] = [];
-    let eq = md_markov_equivalent(&g, &s, &setup, &g, &none, &setup).unwrap();
-    println!("with and without S12 -> Y MD-Markov equivalent (Ex. 17.20): {eq}");
-    assert!(!eq);
+    let equivalent = md_markov_equivalent(&graph, &selection_nodes, &setup, &graph, &none, &setup).unwrap();
+    println!("with and without S12 -> Y MD-Markov equivalent (Ex. 17.20): {equivalent}");
+    assert!(!equivalent);
     // Thm 17.4.1: two domains' observations behave like ⟨∅, {Y}⟩.
-    let mut md = SelectionOracle::new(g.clone(), &s, &[(0, &[], true), (1, &[], true)]).unwrap();
-    let mut psi = AugmentedOracle::new(g, &[&[], &["Y"]]).unwrap();
+    let mut md_oracle = SelectionOracle::new(graph.clone(), &selection_nodes, &[(0, &[], true), (1, &[], true)]).unwrap();
+    let mut psi = AugmentedOracle::new(graph, &[&[], &["Y"]]).unwrap();
     let mut agree = true;
-    for (y, w) in [
+    for (variable, conditioning) in [
         ("X", vec![]),
         ("Y", vec!["X"]),
         ("Z", vec!["Y"]),
         ("Z", vec![]),
     ] {
-        agree &= md.invariant(0, 1, y, &w).unwrap() == psi.invariant(0, 1, y, &w).unwrap();
+        agree &= md_oracle.invariant(0, 1, variable, &conditioning).unwrap() == psi.invariant(0, 1, variable, &conditioning).unwrap();
     }
     println!("observational domains agree with interventions on the S-node's children: {agree}");
     assert!(agree);
@@ -92,25 +92,25 @@ fn part2() {
 
 fn part3() {
     println!("\n== 3. MD-PC (Ex. 17.23) ==");
-    let mut g = Admg::new();
-    g.directed("X", "Z");
-    g.directed("Z", "Y");
-    let s: [(usize, usize, &[&str]); 1] = [(0, 1, &["X"])];
+    let mut graph = Admg::new();
+    graph.directed("X", "Z");
+    graph.directed("Z", "Y");
+    let selection_nodes: [(usize, usize, &[&str]); 1] = [(0, 1, &["X"])];
     let setup: [(usize, &[&str], bool); 3] = [(0, &[], true), (1, &["Y"], true), (1, &["Z"], true)];
-    let mut oracle = SelectionOracle::new(g, &s, &setup).unwrap();
+    let mut oracle = SelectionOracle::new(graph, &selection_nodes, &setup).unwrap();
     let pdag = md_pc(&["X", "Y", "Z"], &setup, &mut oracle).unwrap();
     println!("observations in hospital 1, trials on Y and Z in hospital 2:\n  {pdag}");
     assert!(pdag.edges().contains(&"S12 --> X".to_string()));
 }
 
-fn table(m: &Model, w: WorldId, vars: &[&str]) -> Dataset {
-    let t = m.world(w).probability_table(Some(vars)).unwrap();
-    let rows: Vec<Vec<String>> = t
+fn table(model: &Model, world: WorldId, vars: &[&str]) -> Dataset {
+    let probabilities = model.world(world).probability_table(Some(vars)).unwrap();
+    let rows: Vec<Vec<String>> = probabilities
         .rows
         .iter()
-        .map(|(r, _)| r.iter().map(|x: &Value| x.as_int().to_string()).collect())
+        .map(|(row, _)| row.iter().map(|value: &Value| value.as_int().to_string()).collect())
         .collect();
-    let weights = t.rows.iter().map(|(_, p)| *p).collect();
+    let weights = probabilities.rows.iter().map(|(_, probability)| *probability).collect();
     Dataset::from_records(vars.iter().copied(), rows)
         .unwrap()
         .with_weights(weights)
@@ -119,14 +119,14 @@ fn table(m: &Model, w: WorldId, vars: &[&str]) -> Dataset {
 
 fn part4() {
     println!("\n== 4. Pooling domains is unsound (Ex. 17.27) ==");
-    let v = expr::var;
+    let var = expr::var;
     let model = |p_x: f64| {
         Model::new(
             [
-                ("X".to_string(), v("UX")),
+                ("X".to_string(), var("UX")),
                 (
                     "Y".to_string(),
-                    expr::or([expr::and([v("X"), v("UY1")]), v("UY2")]),
+                    expr::or([expr::and([var("X"), var("UY1")]), var("UY2")]),
                 ),
             ],
             [
@@ -144,27 +144,27 @@ fn part4() {
     let soft = trial
         .intervene_with(&[(
             "Y",
-            expr::or([expr::and([v("X"), v("UY1")]), expr::not(v("UY2"))]),
+            expr::or([expr::and([var("X"), var("UY1")]), expr::not(var("UY2"))]),
         )])
         .unwrap();
     let hospital = model(0.7);
-    let p1 = table(&lab, lab.observational(), &names);
-    let p1y = table(&trial, soft, &names);
-    let p2 = table(&hospital, hospital.observational(), &names);
-    let rows: Vec<Vec<String>> = [&p1, &p2]
+    let lab_data = table(&lab, lab.observational(), &names);
+    let lab_trial_data = table(&trial, soft, &names);
+    let hospital_data = table(&hospital, hospital.observational(), &names);
+    let rows: Vec<Vec<String>> = [&lab_data, &hospital_data]
         .iter()
-        .flat_map(|d| {
-            (0..d.len()).map(|r| {
+        .flat_map(|dataset| {
+            (0..dataset.len()).map(|row| {
                 names
                     .iter()
-                    .map(|n| d.value(n, r).unwrap().to_string())
+                    .map(|name| dataset.value(name, row).unwrap().to_string())
                     .collect::<Vec<_>>()
             })
         })
         .collect();
-    let weights: Vec<f64> = [&p1, &p2]
+    let weights: Vec<f64> = [&lab_data, &hospital_data]
         .iter()
-        .flat_map(|d| d.weights().unwrap().iter().map(|w| w / 2.0))
+        .flat_map(|dataset| dataset.weights().unwrap().iter().map(|weight| weight / 2.0))
         .collect();
     let pooled = Dataset::from_records(names, rows)
         .unwrap()
@@ -173,7 +173,7 @@ fn part4() {
     let wrong = i_fci(
         &names,
         &[&[], &["Y"]],
-        &mut DataTests::exact(&[&pooled, &p1y], 1e-9),
+        &mut DataTests::exact(&[&pooled, &lab_trial_data], 1e-9),
     )
     .unwrap();
     println!("I-FCI on the pooled observations and the lab trial: {wrong}");
@@ -181,7 +181,7 @@ fn part4() {
     let right = md_fci(
         &names,
         &setup,
-        &mut DataTests::exact(&[&p1, &p1y, &p2], 1e-9),
+        &mut DataTests::exact(&[&lab_data, &lab_trial_data, &hospital_data], 1e-9),
     )
     .unwrap();
     println!("MD-FCI with the domains kept apart:              {right}");

@@ -29,55 +29,55 @@ impl Lcg {
     }
 }
 
-fn education(male: bool, old: bool, u: f64) -> bool {
-    u < 0.30 + 0.20 * f64::from(u8::from(male)) + 0.15 * f64::from(u8::from(old))
+fn education(male: bool, old: bool, noise: f64) -> bool {
+    noise < 0.30 + 0.20 * f64::from(u8::from(male)) + 0.15 * f64::from(u8::from(old))
 }
 
-fn hired(male: bool, old: bool, high: bool, u: f64) -> bool {
-    let p = 0.10
+fn hired(male: bool, old: bool, high: bool, noise: f64) -> bool {
+    let probability = 0.10
         + 0.08 * f64::from(u8::from(male)) // direct: disparate treatment
         + 0.30 * f64::from(u8::from(high))
         + 0.10 * f64::from(u8::from(old));
-    u < p
+    noise < probability
 }
 
 fn main() {
-    const N: usize = 50_000;
+    const SAMPLES: usize = 50_000;
     let mut rng = Lcg(2024);
-    let mut records = Vec::with_capacity(N);
+    let mut records = Vec::with_capacity(SAMPLES);
     // Unit-level counterfactual sums over the x0 = female group.
-    let (mut n0, mut n1) = (0.0, 0.0);
+    let (mut females, mut males) = (0.0, 0.0);
     let (mut nested, mut cross, mut fact0, mut fact1) = (0.0, 0.0, 0.0, 0.0);
     let mut reverse = 0.0;
 
-    for _ in 0..N {
-        let (uz, ux, uw, uy) = (rng.unit(), rng.unit(), rng.unit(), rng.unit());
-        let old = uz < 0.5;
-        let male = ux < if old { 0.70 } else { 0.45 };
-        let high = education(male, old, uw);
-        let y = hired(male, old, high, uy);
-        let as_f = |b: bool| f64::from(u8::from(b));
+    for _ in 0..SAMPLES {
+        let (noise_age, noise_gender, noise_education, noise_hired) = (rng.unit(), rng.unit(), rng.unit(), rng.unit());
+        let old = noise_age < 0.5;
+        let male = noise_gender < if old { 0.70 } else { 0.45 };
+        let high = education(male, old, noise_education);
+        let was_hired = hired(male, old, high, noise_hired);
+        let as_f = |flag: bool| f64::from(u8::from(flag));
 
         if male {
-            n1 += 1.0;
-            fact1 += as_f(y);
+            males += 1.0;
+            fact1 += as_f(was_hired);
         } else {
-            n0 += 1.0;
-            fact0 += as_f(y);
+            females += 1.0;
+            fact0 += as_f(was_hired);
             // Same noise, other world: X set to male, W kept / recomputed.
-            nested += as_f(hired(true, old, high, uy));
-            cross += as_f(hired(true, old, education(true, old, uw), uy));
-            reverse += as_f(hired(false, old, education(true, old, uw), uy));
+            nested += as_f(hired(true, old, high, noise_hired));
+            cross += as_f(hired(true, old, education(true, old, noise_education), noise_hired));
+            reverse += as_f(hired(false, old, education(true, old, noise_education), noise_hired));
         }
         records.push([
             if old { "old" } else { "young" },
             if male { "male" } else { "female" },
             if high { "high" } else { "low" },
-            if y { "1" } else { "0" },
+            if was_hired { "1" } else { "0" },
         ]);
     }
-    let (nested, cross, fact0, fact1) = (nested / n0, cross / n0, fact0 / n0, fact1 / n1);
-    let reverse = reverse / n0;
+    let (nested, cross, fact0, fact1) = (nested / females, cross / females, fact0 / females, fact1 / males);
+    let reverse = reverse / females;
     let truth = [
         ("TV", fact1 - fact0),
         ("x-DE", nested - fact0),
@@ -90,20 +90,20 @@ fn main() {
     let kept = records.clone();
     let data = Dataset::from_records(["age", "gender", "education", "hired"], records).unwrap();
     let sfm = Sfm::new("gender", ["age"], ["education"], "hired");
-    let m = estimate(&data, &sfm, "female", "male").unwrap();
+    let measures = estimate(&data, &sfm, "female", "male").unwrap();
 
     println!("Point estimates vs unit-level counterfactual truth (x0 = female, x1 = male)");
-    for ((name, t), est) in truth.iter().zip([m.tv, m.de, m.ie, m.se, m.de_sym, m.ie_sym]) {
-        println!("  {name:<5} estimate {est:+.4}   truth {t:+.4}");
-        assert!((est - t).abs() < 0.015, "{name}: {est} vs {t}");
+    for ((name, true_value), est) in truth.iter().zip([measures.tv, measures.de, measures.ie, measures.se, measures.de_sym, measures.ie_sym]) {
+        println!("  {name:<5} estimate {est:+.4}   truth {true_value:+.4}");
+        assert!((est - true_value).abs() < 0.015, "{name}: {est} vs {true_value}");
     }
-    assert!(m.residual().abs() < 1e-9 && m.residual_sym().abs() < 1e-9);
+    assert!(measures.residual().abs() < 1e-9 && measures.residual_sym().abs() < 1e-9);
     // Hand-derived population values, for orientation: x-DE = 0.08 exactly;
     // x-IE = −0.30 · 0.20 = −0.06; x-SE < 0 since men skew old and age helps.
-    assert!((m.de - 0.08).abs() < 0.015);
-    assert!((m.ie + 0.06).abs() < 0.015);
-    assert!(m.se < 0.0);
-    println!("  TV − (DE − IE − SE) = {:.1e}\n", m.residual());
+    assert!((measures.de - 0.08).abs() < 0.015);
+    assert!((measures.ie + 0.06).abs() < 0.015);
+    assert!(measures.se < 0.0);
+    println!("  TV − (DE − IE − SE) = {:.1e}\n", measures.residual());
 
     let bootstrap = BootstrapConfig {
         replicates: 300,
@@ -131,17 +131,17 @@ fn main() {
     // true outcome's. But the prediction still reads age, which men skew
     // towards, so the spurious pathway (not in the BN-set) stays non-zero.
     let mut sums = std::collections::HashMap::<(&str, &str), (f64, f64)>::new();
-    for r in &kept {
-        let e = sums.entry((r[0], r[2])).or_default();
-        e.0 += r[3].parse::<f64>().unwrap();
-        e.1 += 1.0;
+    for record in &kept {
+        let entry = sums.entry((record[0], record[2])).or_default();
+        entry.0 += record[3].parse::<f64>().unwrap();
+        entry.1 += 1.0;
     }
     let rows: Vec<Vec<String>> = kept
         .iter()
-        .map(|r| {
-            let (s, n) = sums[&(r[0], r[2])];
-            let mut row: Vec<String> = r.iter().map(|v| v.to_string()).collect();
-            row.push(format!("{}", s / n));
+        .map(|record| {
+            let (total, count) = sums[&(record[0], record[2])];
+            let mut row: Vec<String> = record.iter().map(|value| value.to_string()).collect();
+            row.push(format!("{}", total / count));
             row
         })
         .collect();
@@ -172,25 +172,25 @@ fn main() {
         ("causal, BN = ∅", Constraints::Causal(BusinessNecessity::NONE)),
         ("causal, BN = {W}", Constraints::Causal(BusinessNecessity::W)),
     ];
-    for (name, c) in rows {
-        let fit = FairPredictor::fit(&data, &sfm, "female", "male", c).unwrap();
+    for (name, constraints) in rows {
+        let fit = FairPredictor::fit(&data, &sfm, "female", "male", constraints).unwrap();
         let out = fit.with_predictions(&data, "pred").unwrap();
-        let p = estimate(&out, &sfm.with_outcome("pred"), "female", "male").unwrap();
+        let predicted = estimate(&out, &sfm.with_outcome("pred"), "female", "male").unwrap();
         println!(
             "  {name:<18} {:+.4} {:+.4} {:+.4} {:+.4}   MSE {:.5}",
-            p.de_sym, p.ie_sym, p.se, p.tv, fit.loss
+            predicted.de_sym, predicted.ie_sym, predicted.se, predicted.tv, fit.loss
         );
-        match c {
+        match constraints {
             Constraints::TotalVariation => {
-                assert_eq!(p.tv, 0.0);
-                assert!(p.de_sym.abs() > 0.01, "FPT: TV = 0 should not remove x-DE here");
+                assert_eq!(predicted.tv, 0.0);
+                assert!(predicted.de_sym.abs() > 0.01, "FPT: TV = 0 should not remove x-DE here");
             }
-            Constraints::Causal(bn) => {
-                assert_eq!((p.de_sym, p.se), (0.0, 0.0));
-                if bn.w {
-                    assert!((p.ie_sym - m.ie_sym).abs() < 1e-9);
+            Constraints::Causal(business_necessity) => {
+                assert_eq!((predicted.de_sym, predicted.se), (0.0, 0.0));
+                if business_necessity.w {
+                    assert!((predicted.ie_sym - measures.ie_sym).abs() < 1e-9);
                 } else {
-                    assert_eq!(p.ie_sym, 0.0);
+                    assert_eq!(predicted.ie_sym, 0.0);
                 }
             }
             Constraints::None => {}
@@ -200,24 +200,24 @@ fn main() {
     // Algorithm 16: transport the female applicants' data onto the male
     // applicants', one variable at a time.
     println!("\nTask 2: Causal IF pre-processing (x-DE^sym, x-IE^sym, x-SE)");
-    for bn in [BusinessNecessity::NONE, BusinessNecessity::W, BusinessNecessity::Z] {
+    for business_necessity in [BusinessNecessity::NONE, BusinessNecessity::W, BusinessNecessity::Z] {
         let fair = CausalIf::new(sfm.clone(), "female", "male")
-            .with_business_necessity(bn)
+            .with_business_necessity(business_necessity)
             .transform(&data)
             .unwrap();
-        let p = estimate(&fair, &sfm, "female", "male").unwrap();
+        let transported = estimate(&fair, &sfm, "female", "male").unwrap();
         println!(
-            "  BN-set {bn:<7} {:+.4} {:+.4} {:+.4}",
-            p.de_sym, p.ie_sym, p.se
+            "  BN-set {business_necessity:<7} {:+.4} {:+.4} {:+.4}",
+            transported.de_sym, transported.ie_sym, transported.se
         );
-        assert_eq!(p.de_sym, 0.0);
-        if !bn.w {
-            assert_eq!(p.ie_sym, 0.0);
+        assert_eq!(transported.de_sym, 0.0);
+        if !business_necessity.w {
+            assert_eq!(transported.ie_sym, 0.0);
         }
-        if !bn.z {
-            assert_eq!(p.se, 0.0);
+        if !business_necessity.z {
+            assert_eq!(transported.se, 0.0);
         } else {
-            assert!((p.se - m.se).abs() < 1e-9);
+            assert!((transported.se - measures.se).abs() < 1e-9);
         }
     }
 }

@@ -21,11 +21,11 @@
 use why_data::graph::dseparation::Admg;
 use why_data::scm::{Dist, Model, Value, WorldRef, expr};
 
-const T: Value = Value::Bool(true);
-const F: Value = Value::Bool(false);
+const TRUE: Value = Value::Bool(true);
+const FALSE: Value = Value::Bool(false);
 
-fn approx(a: f64, b: f64) -> bool {
-    (a - b).abs() < 1e-9
+fn approx(left: f64, right: f64) -> bool {
+    (left - right).abs() < 1e-9
 }
 
 fn show(label: &str, got: f64, expected: f64) {
@@ -39,8 +39,8 @@ fn show(label: &str, got: f64, expected: f64) {
 /// Definition 2.4.1 — the causal diagram of an SCM: a vertex per variable, and
 /// an edge `V_j -> V_i` whenever `V_j` is an argument of `f_i`. `scm` builds
 /// this from the free variables of each equation, so it comes for free.
-fn print_diagram(w: WorldRef<'_>) {
-    let mut edges: Vec<String> = w
+fn print_diagram(world: WorldRef<'_>) {
+    let mut edges: Vec<String> = world
         .world()
         .edges()
         .map(|(from, to)| format!("{from} -> {to}"))
@@ -50,12 +50,12 @@ fn print_diagram(w: WorldRef<'_>) {
 }
 
 /// Two independent events multiply; dependent ones do not. Reports which.
-fn report_factorisation(joint: f64, a: f64, b: f64) {
-    let product = a * b;
+fn report_factorisation(joint: f64, first: f64, second: f64) {
+    let product = first * second;
     if approx(joint, product) {
-        println!("  joint {joint:.4} == {a:.4} * {b:.4} = {product:.4}  -> independent");
+        println!("  joint {joint:.4} == {first:.4} * {second:.4} = {product:.4}  -> independent");
     } else {
-        println!("  joint {joint:.4} != {a:.4} * {b:.4} = {product:.4}  -> dependent");
+        println!("  joint {joint:.4} != {first:.4} * {second:.4} = {product:.4}  -> dependent");
     }
 }
 
@@ -76,7 +76,7 @@ fn example_2_10() {
     println!("\n=== Example 2.10 — causal chain (M1) ===");
 
     let bern = || Dist::Bernoulli(0.5);
-    let m = Model::new(
+    let model = Model::new(
         [
             ("x".to_string(), expr::var("ux")),
             (
@@ -93,17 +93,17 @@ fn example_2_10() {
     )
     .expect("M1 is well formed");
 
-    println!("{m}");
-    let w = m.world(m.observational());
-    print_diagram(w);
+    println!("{model}");
+    let world = model.world(model.observational());
+    print_diagram(world);
 
-    let joint = w.query(&[("x", T), ("y", T)], &[]).expect("query");
-    let px = w.query(&[("x", T)], &[]).expect("query");
-    let py = w.query(&[("y", T)], &[]).expect("query");
+    let joint = world.query(&[("x", TRUE), ("y", TRUE)], &[]).expect("query");
+    let prob_x = world.query(&[("x", TRUE)], &[]).expect("query");
+    let prob_y = world.query(&[("y", TRUE)], &[]).expect("query");
     show("P(x = 1, y = 1)", joint, 0.125_000_000_000_000_03);
-    show("P(x = 1)", px, 0.500_000_000_000_000_1);
-    show("P(y = 1)", py, 0.125_000_000_000_000_03);
-    report_factorisation(joint, px, py);
+    show("P(x = 1)", prob_x, 0.500_000_000_000_000_1);
+    show("P(y = 1)", prob_y, 0.125_000_000_000_000_03);
+    report_factorisation(joint, prob_x, prob_y);
 }
 
 /// Example 2.11 — common cause `X <- Z -> Y`. Conditioning on the fork's centre
@@ -112,7 +112,7 @@ fn example_2_11() {
     println!("\n=== Example 2.11 — common cause (M2) ===");
 
     let bern = || Dist::Bernoulli(0.5);
-    let m = Model::new(
+    let model = Model::new(
         [
             ("z".to_string(), expr::var("uz")),
             (
@@ -129,17 +129,17 @@ fn example_2_11() {
     )
     .expect("M2 is well formed");
 
-    println!("{m}");
-    let w = m.world(m.observational());
-    print_diagram(w);
+    println!("{model}");
+    let world = model.world(model.observational());
+    print_diagram(world);
 
-    let joint = w.query(&[("x", T), ("y", T)], &[("z", T)]).expect("query");
-    let px = w.query(&[("x", T)], &[("z", T)]).expect("query");
-    let py = w.query(&[("y", T)], &[("z", T)]).expect("query");
+    let joint = world.query(&[("x", TRUE), ("y", TRUE)], &[("z", TRUE)]).expect("query");
+    let prob_x = world.query(&[("x", TRUE)], &[("z", TRUE)]).expect("query");
+    let prob_y = world.query(&[("y", TRUE)], &[("z", TRUE)]).expect("query");
     show("P(x = 1, y = 1 | z = 1)", joint, 0.25);
-    show("P(x = 1 | z = 1)", px, 0.5);
-    show("P(y = 1 | z = 1)", py, 0.5);
-    report_factorisation(joint, px, py);
+    show("P(x = 1 | z = 1)", prob_x, 0.5);
+    show("P(y = 1 | z = 1)", prob_y, 0.5);
+    report_factorisation(joint, prob_x, prob_y);
 }
 
 /// Example 2.12 — common effect `X -> Z <- Y`. X and Y are independent until
@@ -148,7 +148,7 @@ fn example_2_12() {
     println!("\n=== Example 2.12 — common effect / collider (M3) ===");
 
     let bern = || Dist::Bernoulli(0.5);
-    let m = Model::new(
+    let model = Model::new(
         [
             ("x".to_string(), expr::var("ux")),
             ("y".to_string(), expr::var("uy")),
@@ -169,27 +169,27 @@ fn example_2_12() {
     )
     .expect("M3 is well formed");
 
-    println!("{m}");
-    let w = m.world(m.observational());
-    print_diagram(w);
+    println!("{model}");
+    let world = model.world(model.observational());
+    print_diagram(world);
 
     println!("\nUnconditioned:");
-    let joint = w.query(&[("x", T), ("y", T)], &[]).expect("query");
-    let px = w.query(&[("x", T)], &[]).expect("query");
-    let py = w.query(&[("y", T)], &[]).expect("query");
+    let joint = world.query(&[("x", TRUE), ("y", TRUE)], &[]).expect("query");
+    let prob_x = world.query(&[("x", TRUE)], &[]).expect("query");
+    let prob_y = world.query(&[("y", TRUE)], &[]).expect("query");
     show("P(x = 1, y = 1)", joint, 0.250_000_000_000_000_06);
-    show("P(x = 1)", px, 0.500_000_000_000_000_1);
-    show("P(y = 1)", py, 0.500_000_000_000_000_1);
-    report_factorisation(joint, px, py);
+    show("P(x = 1)", prob_x, 0.500_000_000_000_000_1);
+    show("P(y = 1)", prob_y, 0.500_000_000_000_000_1);
+    report_factorisation(joint, prob_x, prob_y);
 
     println!("\nConditioning on the collider z = 0:");
-    let joint = w.query(&[("x", T), ("y", T)], &[("z", F)]).expect("query");
-    let px = w.query(&[("x", T)], &[("z", F)]).expect("query");
-    let py = w.query(&[("y", T)], &[("z", F)]).expect("query");
+    let joint = world.query(&[("x", TRUE), ("y", TRUE)], &[("z", FALSE)]).expect("query");
+    let prob_x = world.query(&[("x", TRUE)], &[("z", FALSE)]).expect("query");
+    let prob_y = world.query(&[("y", TRUE)], &[("z", FALSE)]).expect("query");
     show("P(x = 1, y = 1 | z = 0)", joint, 0.4);
-    show("P(x = 1 | z = 0)", px, 0.600_000_000_000_000_1);
-    show("P(y = 1 | z = 0)", py, 0.8);
-    report_factorisation(joint, px, py);
+    show("P(x = 1 | z = 0)", prob_x, 0.600_000_000_000_000_1);
+    show("P(y = 1 | z = 0)", prob_y, 0.8);
+    report_factorisation(joint, prob_x, prob_y);
 }
 
 /// Example 2.13 — collider extended with a descendant `W`. Conditioning on a
@@ -198,7 +198,7 @@ fn example_2_13() {
     println!("\n=== Example 2.13 — collider with a descendant (M4) ===");
 
     let bern = || Dist::Bernoulli(0.5);
-    let m = Model::new(
+    let model = Model::new(
         [
             ("x".to_string(), expr::var("ux")),
             ("y".to_string(), expr::var("uy")),
@@ -227,18 +227,18 @@ fn example_2_13() {
     )
     .expect("M4 is well formed");
 
-    println!("{m}");
-    let w = m.world(m.observational());
-    print_diagram(w);
+    println!("{model}");
+    let world = model.world(model.observational());
+    print_diagram(world);
 
     println!("\nConditioning on w = 1, a descendant of the collider z:");
-    let joint = w.query(&[("x", T), ("y", T)], &[("w", T)]).expect("query");
-    let px = w.query(&[("x", T)], &[("w", T)]).expect("query");
-    let py = w.query(&[("y", T)], &[("w", T)]).expect("query");
+    let joint = world.query(&[("x", TRUE), ("y", TRUE)], &[("w", TRUE)]).expect("query");
+    let prob_x = world.query(&[("x", TRUE)], &[("w", TRUE)]).expect("query");
+    let prob_y = world.query(&[("y", TRUE)], &[("w", TRUE)]).expect("query");
     show("P(x = 1, y = 1 | w = 1)", joint, 0.062_500_000_000_000_01);
-    show("P(x = 1 | w = 1)", px, 0.375);
-    show("P(y = 1 | w = 1)", py, 0.125_000_000_000_000_03);
-    report_factorisation(joint, px, py);
+    show("P(x = 1 | w = 1)", prob_x, 0.375);
+    show("P(y = 1 | w = 1)", prob_y, 0.125_000_000_000_000_03);
+    report_factorisation(joint, prob_x, prob_y);
 }
 
 /// The notebook's second "Example 2.13" — `Z := !(X xor Y)`, where knowing the
@@ -246,7 +246,7 @@ fn example_2_13() {
 fn example_2_14() {
     println!("\n=== Example 2.13 (second) — deterministic collider (M5) ===");
 
-    let m = Model::new(
+    let model = Model::new(
         [
             ("x".to_string(), expr::var("ux")),
             ("y".to_string(), expr::var("uy")),
@@ -266,54 +266,55 @@ fn example_2_14() {
     )
     .expect("M5 is well formed");
 
-    println!("{m}");
-    let w = m.world(m.observational());
-    print_diagram(w);
+    println!("{model}");
+    let world = model.world(model.observational());
+    print_diagram(world);
 
     show(
         "P(y = 1 | x = 1, z = 1)",
-        w.query(&[("y", T)], &[("x", T), ("z", T)]).expect("query"),
+        world.query(&[("y", TRUE)], &[("x", TRUE), ("z", TRUE)]).expect("query"),
         1.0,
     );
     show(
         "P(y = 1 | z = 1)",
-        w.query(&[("y", T)], &[("z", T)]).expect("query"),
+        world.query(&[("y", TRUE)], &[("z", TRUE)]).expect("query"),
         0.5,
     );
     println!("  knowing x on top of z pins y down completely");
 }
 
-/// The Markovian graph of figure 2.16.
+/// The Markovian graph of figure 2.16. The book writes its variables as
+/// Climate (C), Sprinkler (S), Rain (R), Wet (W) and Slippery (L).
 fn fig_2_16() -> Admg {
-    let mut g = Admg::new();
-    g.directed("C", "S");
-    g.directed("C", "R");
-    g.directed("S", "W");
-    g.directed("R", "W");
-    g.directed("W", "L");
-    g
+    let mut graph = Admg::new();
+    graph.directed("Climate", "Sprinkler");
+    graph.directed("Climate", "Rain");
+    graph.directed("Sprinkler", "Wet");
+    graph.directed("Rain", "Wet");
+    graph.directed("Wet", "Slippery");
+    graph
 }
 
-/// Prints every path between `x` and `y`, split the way the notebook's
+/// Prints every path between `source` and `target`, split the way the notebook's
 /// `listDSeparationPaths` splits them, then the verdict.
-fn report_paths(g: &Admg, x: &str, y: &str, z: &[&str]) {
-    let paths = g.paths(x, y, z).expect("valid query");
-    let (open, blocked): (Vec<_>, Vec<_>) = paths.iter().partition(|p| p.is_open());
+fn report_paths(graph: &Admg, source: &str, target: &str, adjusted: &[&str]) {
+    let paths = graph.paths(source, target, adjusted).expect("valid query");
+    let (open, blocked): (Vec<_>, Vec<_>) = paths.iter().partition(|path| path.is_open());
 
-    println!("  adjusted: {{{}}}", z.join(", "));
+    println!("  adjusted: {{{}}}", adjusted.join(", "));
     println!("  connected paths ({}):", open.len());
-    for p in &open {
-        println!("    {p}");
+    for path in &open {
+        println!("    {path}");
     }
     println!("  separated paths ({}):", blocked.len());
-    for p in &blocked {
-        let why = p.blocked_by.as_ref().expect("a blocked path has a blocker");
-        println!("    {p}    [{why}]");
+    for path in &blocked {
+        let why = path.blocked_by.as_ref().expect("a blocked path has a blocker");
+        println!("    {path}    [{why}]");
     }
 
-    let separated = g.is_d_separated(&[x], &[y], z).expect("valid query");
+    let separated = graph.is_d_separated(&[source], &[target], adjusted).expect("valid query");
     println!(
-        "  ({x} _||_ {y} | Z) is {}",
+        "  ({source} _||_ {target} | Z) is {}",
         if separated { "TRUE — d-separated" } else { "FALSE — d-connected" }
     );
     // The two routines must never disagree: one enumerates paths, the other
@@ -321,35 +322,35 @@ fn report_paths(g: &Admg, x: &str, y: &str, z: &[&str]) {
     assert_eq!(separated, open.is_empty());
 }
 
-/// Example 2.15 — paths between S and W, nothing adjusted. They are adjacent,
+/// Example 2.15 — paths between Sprinkler and Wet, nothing adjusted. They are adjacent,
 /// so no set could separate them.
 fn example_2_15() {
     println!("\n=== Example 2.15 — d-separation ===");
-    let g = fig_2_16();
-    report_paths(&g, "S", "W", &[]);
+    let graph = fig_2_16();
+    report_paths(&graph, "Sprinkler", "Wet", &[]);
 }
 
-/// Example 2.16 — paths between R and L, adjusting for W. W is a non-collider
-/// on both, so both close.
+/// Example 2.16 — paths between Rain and Slippery, adjusting for Wet. Wet is a
+/// non-collider on both, so both close.
 fn example_2_16() {
     println!("\n=== Example 2.16 — d-separation (2) ===");
-    let g = fig_2_16();
+    let graph = fig_2_16();
     println!("Without adjustment:");
-    report_paths(&g, "R", "L", &[]);
-    println!("Adjusting for W:");
-    report_paths(&g, "R", "L", &["W"]);
+    report_paths(&graph, "Rain", "Slippery", &[]);
+    println!("Adjusting for Wet:");
+    report_paths(&graph, "Rain", "Slippery", &["Wet"]);
 }
 
-/// Example 2.17 — the non-Markovian variant, where S and R share an unobserved
-/// common cause written `S <-> R`.
+/// Example 2.17 — the non-Markovian variant, where Sprinkler and Rain share an
+/// unobserved common cause written `Sprinkler <-> Rain`.
 fn example_2_17() {
     println!("\n=== Example 2.17 — d-separation in non-Markovian models ===");
-    let mut g = Admg::new();
-    g.bidirected("S", "R");
-    g.directed("S", "W");
-    g.directed("R", "W");
-    g.directed("W", "L");
-    report_paths(&g, "S", "L", &[]);
+    let mut graph = Admg::new();
+    graph.bidirected("Sprinkler", "Rain");
+    graph.directed("Sprinkler", "Wet");
+    graph.directed("Rain", "Wet");
+    graph.directed("Wet", "Slippery");
+    report_paths(&graph, "Sprinkler", "Slippery", &[]);
 }
 
 /// Example 2.18 — figure 2.17, where *no* set d-separates X from Y. Rather than
@@ -357,33 +358,33 @@ fn example_2_17() {
 /// variables and shows the search comes up empty.
 fn example_2_18() {
     println!("\n=== Example 2.18 — no admissible set exists ===");
-    let mut g = Admg::new();
-    g.directed("X", "W");
-    g.directed("T", "X");
-    g.directed("T", "Z");
-    g.directed("W", "Z");
-    g.directed("Z", "Y");
-    g.directed("R", "Y");
-    g.directed("Y", "S");
-    g.bidirected("W", "Y");
+    let mut graph = Admg::new();
+    graph.directed("X", "W");
+    graph.directed("T", "X");
+    graph.directed("T", "Z");
+    graph.directed("W", "Z");
+    graph.directed("Z", "Y");
+    graph.directed("R", "Y");
+    graph.directed("Y", "S");
+    graph.bidirected("W", "Y");
 
-    report_paths(&g, "X", "Y", &[]);
+    report_paths(&graph, "X", "Y", &[]);
 
     println!("\nThe textbook says Z = {{T}} blocks everything but X -> W -> Z -> Y:");
-    report_paths(&g, "X", "Y", &["T"]);
+    report_paths(&graph, "X", "Y", &["T"]);
 
     // Exhaustive search over every subset of V \ {X, Y}.
     let candidates = ["T", "W", "Z", "R", "S"];
     let mut found: Vec<String> = Vec::new();
     for mask in 0..(1u32 << candidates.len()) {
-        let z: Vec<&str> = candidates
+        let subset: Vec<&str> = candidates
             .iter()
             .enumerate()
-            .filter(|(i, _)| mask & (1 << i) != 0)
-            .map(|(_, n)| *n)
+            .filter(|(index, _)| mask & (1 << index) != 0)
+            .map(|(_, name)| *name)
             .collect();
-        if g.is_d_separated(&["X"], &["Y"], &z).expect("valid query") {
-            found.push(format!("{{{}}}", z.join(", ")));
+        if graph.is_d_separated(&["X"], &["Y"], &subset).expect("valid query") {
+            found.push(format!("{{{}}}", subset.join(", ")));
         }
     }
     println!(

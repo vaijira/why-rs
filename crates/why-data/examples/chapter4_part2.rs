@@ -20,8 +20,8 @@ use why_data::graph::docalculus::{self, Applicability};
 use why_data::graph::dseparation::{Admg, EdgeKind};
 use why_data::graph::identification::{IdError, identify, identify_conditional};
 
-fn edges(g: &Admg) -> String {
-    let mut out: Vec<String> = g
+fn edges(graph: &Admg) -> String {
+    let mut out: Vec<String> = graph
         .edges()
         .map(|(from, to, kind)| {
             let arrow = match kind {
@@ -41,10 +41,10 @@ fn edges(g: &Admg) -> String {
 
 /// Prints a rule test the way the notebook's `display_inspector_result` does,
 /// plus the mutilated graph it plots alongside.
-fn report(original: &Admg, r: &Applicability) {
+fn report(original: &Admg, result: &Applicability) {
     println!("  original:  {}", edges(original));
-    println!("  mutilated: {}", edges(&r.graph));
-    println!("{r}");
+    println!("  mutilated: {}", edges(&result.graph));
+    println!("{result}");
 }
 
 fn main() {
@@ -60,20 +60,20 @@ fn rule_1() {
     println!("\n=== Rule 1 — insertion/deletion of observations ===");
     println!("  P(y | do(x), z, w) = P(y | do(x), w)  if (Y _||_ Z | X, W) in G_xbar\n");
 
-    let mut g = Admg::new();
-    g.directed("Z", "X");
-    g.directed("X", "Y");
-    g.bidirected("X", "Y");
+    let mut graph = Admg::new();
+    graph.directed("Z", "X");
+    graph.directed("X", "Y");
+    graph.bidirected("X", "Y");
 
-    let r = docalculus::rule_1(&g, &["Y"], &["Z"], &["X"], &[]).unwrap();
-    report(&g, &r);
-    assert!(r.holds);
+    let result = docalculus::rule_1(&graph, &["Y"], &["Z"], &["X"], &[]).unwrap();
+    report(&graph, &result);
+    assert!(result.holds);
     println!("\n  Cutting the arrowheads into X removes Z -> X and X <-> Y,");
     println!("  which leaves Z isolated: once we intervene on X, observing the");
     println!("  district Z tells us nothing more about Y.");
 
     // Without the intervention the same independence fails.
-    let without = docalculus::rule_1(&g, &["Y"], &["Z"], &[], &[]).unwrap();
+    let without = docalculus::rule_1(&graph, &["Y"], &["Z"], &[], &[]).unwrap();
     assert!(!without.holds);
     println!(
         "\n  For contrast, with no do(x) the test is {} — Z -> X -> Y is open.",
@@ -88,26 +88,26 @@ fn rule_2() {
     println!("  P(y | do(x), do(z), w) = P(y | do(x), z, w)");
     println!("      if (Y _||_ Z | X, W) in G_xbar_zunderline\n");
 
-    let mut g2 = Admg::new();
-    g2.directed("Z", "X");
-    g2.directed("Z", "Y");
-    g2.directed("Y", "X");
+    let mut graph_g2 = Admg::new();
+    graph_g2.directed("Z", "X");
+    graph_g2.directed("Z", "Y");
+    graph_g2.directed("Y", "X");
 
     // The notebook's query: Y as outcome, X as the action, Z as covariate.
-    let r = docalculus::rule_2(&g2, &["Y"], &["X"], &[], &["Z"]).unwrap();
-    report(&g2, &r);
-    assert!(!r.holds);
+    let result = docalculus::rule_2(&graph_g2, &["Y"], &["X"], &[], &["Z"]).unwrap();
+    report(&graph_g2, &result);
+    assert!(!result.holds);
     println!("\n  X has no outgoing edges, so underlining it changes nothing,");
     println!("  and Y -> X leaves the two adjacent — no set can separate them.");
 
     println!("\n  The same rule in the back-door graph Z -> X -> Y, Z -> Y:\n");
-    let mut g = Admg::new();
-    g.directed("Z", "X");
-    g.directed("X", "Y");
-    g.directed("Z", "Y");
-    let r = docalculus::rule_2(&g, &["Y"], &["X"], &[], &["Z"]).unwrap();
-    report(&g, &r);
-    assert!(r.holds);
+    let mut graph = Admg::new();
+    graph.directed("Z", "X");
+    graph.directed("X", "Y");
+    graph.directed("Z", "Y");
+    let result = docalculus::rule_2(&graph, &["Y"], &["X"], &[], &["Z"]).unwrap();
+    report(&graph, &result);
+    assert!(result.holds);
     println!("\n  Underlining X deletes X -> Y; Z blocks the remaining");
     println!("  X <- Z -> Y. This is back-door adjustment, derived.");
 }
@@ -119,28 +119,28 @@ fn rule_3() {
     println!("      if (Y _||_ Z | X, W) in G_xbar_z(w)bar");
     println!("  where Z(W) is the part of Z that is not an ancestor of W.\n");
 
-    let mut g3 = Admg::new();
-    g3.directed("Z", "X");
-    g3.directed("X", "Y");
-    g3.bidirected("Z", "Y");
-    g3.bidirected("X", "Y");
+    let mut graph_g3 = Admg::new();
+    graph_g3.directed("Z", "X");
+    graph_g3.directed("X", "Y");
+    graph_g3.bidirected("Z", "Y");
+    graph_g3.bidirected("X", "Y");
 
-    let r = docalculus::rule_3(&g3, &["Y"], &["Z"], &["X"], &[]).unwrap();
-    report(&g3, &r);
-    assert!(r.holds);
+    let result = docalculus::rule_3(&graph_g3, &["Y"], &["Z"], &["X"], &[]).unwrap();
+    report(&graph_g3, &result);
+    assert!(result.holds);
     println!("\n  Cutting into X removes Z -> X and X <-> Y; cutting into Z then");
     println!("  removes Z <-> Y, leaving Z isolated. Z reached Y only through");
     println!("  Z -> X -> Y, and do(x) already severed that.");
 
     // The Z(W) subtlety: only non-ancestors of W get cut.
     println!("\n  The Z(W) restriction, on Z -> W with Z <-> Y:\n");
-    let mut g = Admg::new();
-    g.directed("Z", "W");
-    g.bidirected("Z", "Y");
+    let mut graph = Admg::new();
+    graph.directed("Z", "W");
+    graph.bidirected("Z", "Y");
 
-    let no_w = docalculus::rule_3(&g, &["Y"], &["Z"], &[], &[]).unwrap();
+    let no_w = docalculus::rule_3(&graph, &["Y"], &["Z"], &[], &[]).unwrap();
     println!("  W = {{}}:  {} -> holds = {}", no_w.graph_label, no_w.holds);
-    let with_w = docalculus::rule_3(&g, &["Y"], &["Z"], &[], &["W"]).unwrap();
+    let with_w = docalculus::rule_3(&graph, &["Y"], &["Z"], &[], &["W"]).unwrap();
     println!("  W = {{W}}: {} -> holds = {}", with_w.graph_label, with_w.holds);
     assert!(no_w.holds && !with_w.holds);
     println!("\n  With W observed, Z is an ancestor of it, so Z(W) is empty and");
@@ -155,25 +155,25 @@ fn id_expressions() {
     println!("  applies them mechanically and returns the estimand, or the hedge");
     println!("  that proves no estimand exists.\n");
 
-    let mut g = Admg::new();
-    g.directed("X", "Z1");
-    g.directed("Z1", "Y");
-    g.directed("Z2", "Y");
-    g.bidirected("X", "Z2");
-    g.bidirected("Z1", "Z2");
-    println!("  G4: {}\n", edges(&g));
+    let mut graph = Admg::new();
+    graph.directed("X", "Z1");
+    graph.directed("Z1", "Y");
+    graph.directed("Z2", "Y");
+    graph.bidirected("X", "Z2");
+    graph.bidirected("Z1", "Z2");
+    println!("  G4: {}\n", edges(&graph));
 
     // P(y | do(x), z2)
     print!("  P(y | do(x), z2) = ");
-    match identify_conditional(&g, &["X"], &["Y"], &["Z2"]) {
-        Ok(e) => println!("{e}"),
-        Err(IdError::NotIdentifiable(h)) => println!("NOT IDENTIFIABLE\n    {h}"),
-        Err(e) => println!("error: {e}"),
+    match identify_conditional(&graph, &["X"], &["Y"], &["Z2"]) {
+        Ok(estimand) => println!("{estimand}"),
+        Err(IdError::NotIdentifiable(hedge)) => println!("NOT IDENTIFIABLE\n    {hedge}"),
+        Err(error) => println!("error: {error}"),
     }
-    assert!(identify_conditional(&g, &["X"], &["Y"], &["Z2"]).is_err());
+    assert!(identify_conditional(&graph, &["X"], &["Y"], &["Z2"]).is_err());
 
     // P(y | do(x, z2))
-    let joint = identify(&g, &["X", "Z2"], &["Y"]).expect("identifiable");
+    let joint = identify(&graph, &["X", "Z2"], &["Y"]).expect("identifiable");
     println!("  P(y | do(x, z2))  = {joint}");
     assert_eq!(joint.to_string(), "sum_{z1} P(y | z2, x, z1) P(z1 | x)");
     println!("\n  Intervening on Z2 as well makes the difference: the hedge above");
@@ -186,16 +186,16 @@ fn id_expressions() {
 fn napkin() {
     println!("\n=== The napkin graph ===");
 
-    let mut g = Admg::new();
-    g.directed("W", "Z");
-    g.directed("Z", "X");
-    g.directed("X", "Y");
-    g.bidirected("W", "X");
-    g.bidirected("W", "Y");
-    println!("  {}\n", edges(&g));
+    let mut graph = Admg::new();
+    graph.directed("W", "Z");
+    graph.directed("Z", "X");
+    graph.directed("X", "Y");
+    graph.bidirected("W", "X");
+    graph.bidirected("W", "Y");
+    println!("  {}\n", edges(&graph));
 
     // No back-door set works here, which is what makes the example famous.
-    let sets = why_data::graph::backdoor::list_admissible_sets(&g, &["X"], &["Y"], &[])
+    let sets = why_data::graph::backdoor::list_admissible_sets(&graph, &["X"], &["Y"], &[])
         .expect("valid query");
     println!("  back-door admissible sets: {}", if sets.is_empty() {
         "none".to_string()
@@ -204,11 +204,11 @@ fn napkin() {
     });
     assert!(sets.is_empty());
 
-    let e = identify(&g, &["X"], &["Y"]).expect("the napkin is identifiable");
-    println!("  P(y | do(x)) = {e}");
-    println!("  latex:         {}", e.to_latex());
+    let estimand = identify(&graph, &["X"], &["Y"]).expect("the napkin is identifiable");
+    println!("  P(y | do(x)) = {estimand}");
+    println!("  latex:         {}", estimand.to_latex());
     assert_eq!(
-        e.to_string(),
+        estimand.to_string(),
         "[sum_{w} P(w) P(x, y | w, z)] / [sum_{w} P(w) P(x | w, z)]"
     );
 

@@ -27,8 +27,8 @@ impl Rng {
     }
 }
 
-fn approx(a: f64, b: f64) -> bool {
-    (a - b).abs() < 1e-9
+fn approx(left: f64, right: f64) -> bool {
+    (left - right).abs() < 1e-9
 }
 
 /// Asserts a computed probability against the notebook's value and prints it.
@@ -55,7 +55,7 @@ fn example_2_1() {
     println!("\n=== Example 2.1 — game of chance (M1) ===");
 
     let die = Dist::Categorical(vec![0.0, 1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0]);
-    let m1 = Model::new(
+    let dice_game = Model::new(
         [
             ("x".to_string(), expr::add(expr::var("u1"), expr::var("u2"))),
             ("y".to_string(), expr::sub(expr::var("u1"), expr::var("u2"))),
@@ -64,11 +64,11 @@ fn example_2_1() {
     )
     .expect("M1 is well formed");
 
-    println!("{m1}");
+    println!("{dice_game}");
 
     // `get_probability_table(u=True).head()` — exogenous columns included.
-    let obs = m1.observational();
-    let full = m1
+    let obs = dice_game.observational();
+    let full = dice_game
         .world(obs)
         .probability_table(Some(&["u1", "u2", "x", "y"]))
         .expect("table over U and V");
@@ -76,24 +76,24 @@ fn example_2_1() {
     print!("{}", head(&full.to_string(), 6));
 
     // `get_probability_table().head()` — the joint over V alone.
-    let joint = m1.world(obs).probability_table(None).expect("table over V");
+    let joint = dice_game.world(obs).probability_table(None).expect("table over V");
     println!("\nP(V), first 5 of {} rows:", joint.rows.len());
     print!("{}", head(&joint.to_string(), 6));
 
-    let total: f64 = joint.rows.iter().map(|(_, p)| p).sum();
+    let total: f64 = joint.rows.iter().map(|(_, probability)| probability).sum();
     assert!(approx(total, 1.0), "the joint must be a distribution");
 
     // The notebook plots a histogram of 10^6 draws. Without a plotting stack the
     // equivalent check is that the empirical marginal converges on the exact one.
     let mut rng = Rng(0x2545_F491_4F6C_DD1D);
-    let draws = m1
+    let draws = dice_game
         .world(obs)
         .sample(100_000, || rng.next_f64())
         .expect("sampling the joint");
-    let x_col = joint.columns.iter().position(|c| c == "x").expect("x is a column");
+    let x_col = joint.columns.iter().position(|column| column == "x").expect("x is a column");
     let sevens = draws.iter().filter(|row| row[x_col] == Value::Int(7)).count();
     let empirical = sevens as f64 / draws.len() as f64;
-    let exact = m1
+    let exact = dice_game
         .world(obs)
         .query(&[("x", Value::Int(7))], &[])
         .expect("P(x = 7)");
@@ -111,11 +111,11 @@ fn example_2_1() {
 fn example_2_2() {
     println!("\n=== Examples 2.2 / 2.3 — treatment and outcome (M2) ===");
 
-    let m2 = build_m2();
-    println!("{m2}");
+    let treatment_model = build_m2();
+    println!("{treatment_model}");
 
-    let obs = m2.observational();
-    let table = m2
+    let obs = treatment_model.observational();
+    let table = treatment_model
         .world(obs)
         .probability_table(None)
         .expect("table over V");
@@ -123,7 +123,7 @@ fn example_2_2() {
     print!("{table}");
 
     // Reproduces Table 2.2 of the textbook.
-    let with_u = m2
+    let with_u = treatment_model
         .world(obs)
         .probability_table(Some(&["ur", "uz", "ux", "uy", "z", "x", "y"]))
         .expect("table over U and V");
@@ -132,11 +132,11 @@ fn example_2_2() {
 
     // The notebook first does this by hand from the DataFrame, then via `query`.
     // Here the manual form is the same summation, spelled out.
-    let joint = m2
+    let joint = treatment_model
         .world(obs)
         .query(&[("y", Value::Bool(true)), ("x", Value::Bool(true))], &[])
         .expect("P(y = 1, x = 1)");
-    let marginal = m2
+    let marginal = treatment_model
         .world(obs)
         .query(&[("x", Value::Bool(true))], &[])
         .expect("P(x = 1)");
@@ -146,21 +146,21 @@ fn example_2_2() {
     println!("And via query():");
     show(
         "P(y = 1 | x = 1)",
-        m2.world(obs)
+        treatment_model.world(obs)
             .query(&[("y", Value::Bool(true))], &[("x", Value::Bool(true))])
             .expect("conditional"),
         0.741_379_310_344_827_6,
     );
     show(
         "P(y = 1 | x = 0)",
-        m2.world(obs)
+        treatment_model.world(obs)
             .query(&[("y", Value::Bool(true))], &[("x", Value::Bool(false))])
             .expect("conditional"),
         0.319_718_309_859_155,
     );
     show(
         "P(z = 1)",
-        m2.world(obs)
+        treatment_model.world(obs)
             .query(&[("z", Value::Bool(true))], &[])
             .expect("marginal"),
         0.2375,
@@ -172,7 +172,7 @@ fn example_2_4() {
     println!("\n=== Example 2.4 — do(x = 2) on the game of chance ===");
 
     let die = Dist::Categorical(vec![0.0, 1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0]);
-    let mut m1 = Model::new(
+    let mut dice_game = Model::new(
         [
             ("x".to_string(), expr::add(expr::var("u1"), expr::var("u2"))),
             ("y".to_string(), expr::sub(expr::var("u1"), expr::var("u2"))),
@@ -181,20 +181,20 @@ fn example_2_4() {
     )
     .expect("M1 is well formed");
 
-    let obs = m1.observational();
+    let obs = dice_game.observational();
     show(
         "P(y = 0)",
-        m1.world(obs).query(&[("y", Value::Int(0))], &[]).expect("marginal"),
+        dice_game.world(obs).query(&[("y", Value::Int(0))], &[]).expect("marginal"),
         0.166_666_666_666_666_69,
     );
 
     // The submodel M_{X=2}: X's equation is replaced by the constant, and every
     // endogenous variable is renamed. Exogenous variables are untouched.
-    let x2 = m1.intervene(&[("x", Value::Int(2))]).expect("x is endogenous");
+    let do_x2 = dice_game.intervene(&[("x", Value::Int(2))]).expect("x is endogenous");
     println!("\nM_(x=2) — note the renamed endogenous variables:");
-    print!("{}", m1.world(x2).world());
+    print!("{}", dice_game.world(do_x2).world());
     assert_eq!(
-        m1.world(x2).world().variables(),
+        dice_game.world(do_x2).world().variables(),
         ["{x}_{x=2}", "{y}_{x=2}"],
         "renaming must match the notebook's convention"
     );
@@ -203,13 +203,13 @@ fn example_2_4() {
     // 1. Loose: "y" inside the submodel, resolved through its renaming.
     show(
         "P(y = 0 | do(x = 2))",
-        m1.world(x2).query(&[("y", Value::Int(0))], &[]).expect("query"),
+        dice_game.world(do_x2).query(&[("y", Value::Int(0))], &[]).expect("query"),
         0.166_666_666_666_666_69,
     );
     // 2. Precise: the counterfactual variable named in full.
     show(
         "P(Y_(x=2) = 0), named in full",
-        m1.world(x2)
+        dice_game.world(do_x2)
             .query(&[("{y}_{x=2}", Value::Int(0))], &[])
             .expect("query"),
         0.166_666_666_666_666_69,
@@ -218,7 +218,7 @@ fn example_2_4() {
     //    created — the convenience mapping the notebook describes.
     show(
         "P(Y_(x=2) = 0), asked of M1",
-        m1.world(obs)
+        dice_game.world(obs)
             .query(&[("{y}_{x=2}", Value::Int(0))], &[])
             .expect("query"),
         0.166_666_666_666_666_69,
@@ -230,25 +230,25 @@ fn example_2_4() {
 fn example_2_5() {
     println!("\n=== Example 2.5 — treatment effects ===");
 
-    let mut m2 = build_m2();
-    let obs = m2.observational();
-    let do1 = m2.intervene(&[("x", Value::Bool(true))]).expect("x is endogenous");
-    let do0 = m2.intervene(&[("x", Value::Bool(false))]).expect("x is endogenous");
+    let mut treatment_model = build_m2();
+    let obs = treatment_model.observational();
+    let do1 = treatment_model.intervene(&[("x", Value::Bool(true))]).expect("x is endogenous");
+    let do0 = treatment_model.intervene(&[("x", Value::Bool(false))]).expect("x is endogenous");
 
-    let t = Value::Bool(true);
-    let f = Value::Bool(false);
+    let one = Value::Bool(true);
+    let zero = Value::Bool(false);
 
-    let y_do1 = m2.world(do1).query(&[("y", t)], &[]).expect("query");
-    let y_do0 = m2.world(do0).query(&[("y", t)], &[]).expect("query");
+    let y_do1 = treatment_model.world(do1).query(&[("y", one)], &[]).expect("query");
+    let y_do0 = treatment_model.world(do0).query(&[("y", one)], &[]).expect("query");
     show("P(y = 1 | do(x = 1))", y_do1, 0.25);
     show("P(y = 1 | do(x = 0))", y_do0, 0.4);
 
-    let tv = m2.world(obs).query(&[("y", t)], &[("x", t)]).expect("query")
-        - m2.world(obs).query(&[("y", t)], &[("x", f)]).expect("query");
-    show("TV  = P(y=1|x=1) - P(y=1|x=0)", tv, 0.421_661_000_485_672_6);
+    let total_variation = treatment_model.world(obs).query(&[("y", one)], &[("x", one)]).expect("query")
+        - treatment_model.world(obs).query(&[("y", one)], &[("x", zero)]).expect("query");
+    show("TV  = P(y=1|x=1) - P(y=1|x=0)", total_variation, 0.421_661_000_485_672_6);
     show("ATE = P(y=1|do(x=1)) - P(y=1|do(x=0))", y_do1 - y_do0, -0.15);
 
-    assert!(tv > 0.0 && y_do1 - y_do0 < 0.0);
+    assert!(total_variation > 0.0 && y_do1 - y_do0 < 0.0);
     println!(
         "\n  The total variation is positive but the causal effect is negative:\n  \
          enforcing the treatment would harm the population."
@@ -260,12 +260,12 @@ fn example_2_5() {
 fn example_2_6() {
     println!("\n=== Example 2.6 — counterfactual ===");
 
-    let mut m2 = build_m2();
-    let obs = m2.observational();
-    let do1 = m2.intervene(&[("x", Value::Bool(true))]).expect("x is endogenous");
+    let mut treatment_model = build_m2();
+    let obs = treatment_model.observational();
+    let do1 = treatment_model.intervene(&[("x", Value::Bool(true))]).expect("x is endogenous");
 
     assert_eq!(
-        m2.world(do1).world().variables(),
+        treatment_model.world(do1).world().variables(),
         ["{z}_{x=1}", "{x}_{x=1}", "{y}_{x=1}"]
     );
     println!("  variable of interest: {{y}}_{{x=1}}");
@@ -275,7 +275,7 @@ fn example_2_6() {
     // evaluated under the same draw of U, which is what makes it well defined.
     show(
         "P(Y_(x=1) = 1 | x = 0, y = 0)",
-        m2.world(obs)
+        treatment_model.world(obs)
             .query(
                 &[("{y}_{x=1}", Value::Bool(true))],
                 &[("x", Value::Bool(false)), ("y", Value::Bool(false))],
@@ -287,33 +287,32 @@ fn example_2_6() {
 
 /// `M2`, shared by examples 2.2, 2.5 and 2.6.
 fn build_m2() -> Model {
-    let (z, x, ur, ux, uy) = ("z", "x", "ur", "ux", "uy");
     Model::new(
         [
             // Z := U_r & U_z
-            ("z".to_string(), expr::and([expr::var(ur), expr::var("uz")])),
+            ("z".to_string(), expr::and([expr::var("ur"), expr::var("uz")])),
             // X := (Z & U_x) | (!Z & !U_x)
             (
                 "x".to_string(),
                 expr::or([
-                    expr::and([expr::var(z), expr::var(ux)]),
-                    expr::and([expr::not(expr::var(z)), expr::not(expr::var(ux))]),
+                    expr::and([expr::var("z"), expr::var("ux")]),
+                    expr::and([expr::not(expr::var("z")), expr::not(expr::var("ux"))]),
                 ]),
             ),
             // Y := (X & U_r) | (!X & U_r & U_y) | (!X & !U_r & !U_y)
             (
                 "y".to_string(),
                 expr::or([
-                    expr::and([expr::var(x), expr::var(ur)]),
+                    expr::and([expr::var("x"), expr::var("ur")]),
                     expr::and([
-                        expr::not(expr::var(x)),
-                        expr::var(ur),
-                        expr::var(uy),
+                        expr::not(expr::var("x")),
+                        expr::var("ur"),
+                        expr::var("uy"),
                     ]),
                     expr::and([
-                        expr::not(expr::var(x)),
-                        expr::not(expr::var(ur)),
-                        expr::not(expr::var(uy)),
+                        expr::not(expr::var("x")),
+                        expr::not(expr::var("ur")),
+                        expr::not(expr::var("uy")),
                     ]),
                 ]),
             ),
@@ -328,7 +327,7 @@ fn build_m2() -> Model {
     .expect("M2 is well formed")
 }
 
-/// The first `n` lines of a rendered table, standing in for `DataFrame.head()`.
-fn head(s: &str, n: usize) -> String {
-    s.lines().take(n).map(|l| format!("{l}\n")).collect()
+/// The first `count` lines of a rendered table, standing in for `DataFrame.head()`.
+fn head(text: &str, count: usize) -> String {
+    text.lines().take(count).map(|line| format!("{line}\n")).collect()
 }

@@ -1,7 +1,9 @@
 //! The Causal AI book's notebook graphs, parsed from their original text.
 //!
-//! Every block below is copied verbatim from a notebook cell, so this shows the
-//! whole path: the book's own file format in, an answer out.
+//! Every block below is copied from a notebook cell, so this shows the whole
+//! path: the book's own file format in, an answer out. Where the book says
+//! what its variables stand for, the one-letter names are replaced by those
+//! words; the doc comment on each block gives the book's letters.
 //!
 //! Run with:
 //!
@@ -13,63 +15,65 @@ use why_data::graph::{backdoor, identification};
 use why_parser::fusion;
 
 /// Example 2.15 / 2.16 — d-separation, with the task carried in the file.
-const G1: &str = r"
+/// Climate (C), Sprinkler (S), Rain (R), Wet (W) and Slippery (L).
+const GRAPH_G1: &str = r"
 <NODES>
-C
-S
-R
-W
-L
+Climate
+Sprinkler
+Rain
+Wet
+Slippery
 
 <EDGES>
-C -> S
-C -> R
-S -> W
-R -> W
-W -> L
+Climate -> Sprinkler
+Climate -> Rain
+Sprinkler -> Wet
+Rain -> Wet
+Wet -> Slippery
 
 <TASK>
-treatment: R
-outcome: L
-adjusted: W
+treatment: Rain
+outcome: Slippery
+adjusted: Wet
 ";
 
 /// Example 2.17 — the non-Markovian variant, where `--` is a latent confounder.
-const G3: &str = r"
+/// Same variables as [`GRAPH_G1`].
+const GRAPH_G3: &str = r"
 <NODES>
-S
-R
-W
-L
+Sprinkler
+Rain
+Wet
+Slippery
 
 <EDGES>
-S -- R
-S -> W
-R -> W
-W -> L
+Sprinkler -- Rain
+Sprinkler -> Wet
+Rain -> Wet
+Wet -> Slippery
 
 <TASK>
-treatment: S
-outcome: L
+treatment: Sprinkler
+outcome: Slippery
 adjusted:
 ";
 
-/// Example 4.4 — the SAT diagram, whose task names the covariate the query is
-/// specific to.
-const G4: &str = r"
+/// Example 4.4 — the SAT diagram. The book's Z1 is the school District, Z2
+/// the family's Income, X the type of School and Y the Sat result.
+const GRAPH_G4: &str = r"
 <NODES>
-X
-Y
-Z1
-Z2
+School
+Sat
+District
+Income
 
 <EDGES>
-Z1 -> X
-Z2 -> Z1
-Z2 -> Y
-X -> Y
-Z1 -- Z2
-X -- Z1
+District -> School
+Income -> District
+Income -> Sat
+School -> Sat
+District -- Income
+School -- District
 ";
 
 /// The napkin, from the end of chapter 4.
@@ -98,17 +102,17 @@ fn main() {
 
 fn d_separation() {
     println!("\n=== Example 2.16 — d-separation, task read from the file ===");
-    let doc = fusion::parse(G1).expect("G1 parses");
-    let (x, y, z) = doc.query().expect("the file has a <TASK>");
-    println!("  treatment {x:?}, outcome {y:?}, adjusted {z:?}");
+    let doc = fusion::parse(GRAPH_G1).expect("G1 parses");
+    let (treatment, outcome, adjusted) = doc.query().expect("the file has a <TASK>");
+    println!("  treatment {treatment:?}, outcome {outcome:?}, adjusted {adjusted:?}");
 
-    let separated = doc.graph.is_d_separated(&x, &y, &z).expect("valid query");
-    println!("  ({} _||_ {} | {}) is {separated}", x[0], y[0], z[0]);
+    let separated = doc.graph.is_d_separated(&treatment, &outcome, &adjusted).expect("valid query");
+    println!("  ({} _||_ {} | {}) is {separated}", treatment[0], outcome[0], adjusted[0]);
     assert!(separated);
 
-    for path in doc.graph.paths(x[0], y[0], &z).expect("valid query") {
+    for path in doc.graph.paths(treatment[0], outcome[0], &adjusted).expect("valid query") {
         let status = match &path.blocked_by {
-            Some(b) => format!("blocked: {b}"),
+            Some(blocker) => format!("blocked: {blocker}"),
             None => "open".to_string(),
         };
         println!("    {path}   [{status}]");
@@ -117,31 +121,31 @@ fn d_separation() {
 
 fn non_markovian() {
     println!("\n=== Example 2.17 — `--` is a latent confounder, not an undirected edge ===");
-    let doc = fusion::parse(G3).expect("G3 parses");
-    let (x, y, z) = doc.query().expect("the file has a <TASK>");
+    let doc = fusion::parse(GRAPH_G3).expect("G3 parses");
+    let (treatment, outcome, adjusted) = doc.query().expect("the file has a <TASK>");
 
-    // A bidirected edge carries no ancestry: R is not an ancestor of S.
-    println!("  An(R) = {:?}", doc.graph.ancestors_of(&["R"]).unwrap());
-    assert_eq!(doc.graph.ancestors_of(&["R"]).unwrap(), vec!["R"]);
+    // A bidirected edge carries no ancestry: Rain is not an ancestor of Sprinkler.
+    println!("  An(Rain) = {:?}", doc.graph.ancestors_of(&["Rain"]).unwrap());
+    assert_eq!(doc.graph.ancestors_of(&["Rain"]).unwrap(), vec!["Rain"]);
 
-    println!("  paths from {} to {}:", x[0], y[0]);
-    for path in doc.graph.paths(x[0], y[0], &z).expect("valid query") {
+    println!("  paths from {} to {}:", treatment[0], outcome[0]);
+    for path in doc.graph.paths(treatment[0], outcome[0], &adjusted).expect("valid query") {
         println!("    {path}");
     }
-    assert!(!doc.graph.is_d_separated(&x, &y, &z).unwrap());
+    assert!(!doc.graph.is_d_separated(&treatment, &outcome, &adjusted).unwrap());
 }
 
 fn back_door() {
     println!("\n=== Example 4.4 — admissible sets from the parsed diagram ===");
-    let doc = fusion::parse(G4).expect("G4 parses");
+    let doc = fusion::parse(GRAPH_G4).expect("G4 parses");
     println!("  variables: {:?}", doc.graph.variables());
 
-    let sets = backdoor::list_admissible_sets(&doc.graph, &["X"], &["Y"], &["Z1"])
+    let sets = backdoor::list_admissible_sets(&doc.graph, &["School"], &["Sat"], &["District"])
         .expect("valid query");
-    println!("  admissible sets containing Z1: {sets:?}");
-    assert_eq!(sets, vec![vec!["Z1".to_string(), "Z2".to_string()]]);
+    println!("  admissible sets containing District: {sets:?}");
+    assert_eq!(sets, vec![vec!["District".to_string(), "Income".to_string()]]);
 
-    let estimand = backdoor::Estimand::new(&doc.graph, &["X"], &["Y"], &["Z2"], &["Z1"])
+    let estimand = backdoor::Estimand::new(&doc.graph, &["School"], &["Sat"], &["Income"], &["District"])
         .expect("valid query")
         .expect("admissible");
     println!("  {estimand}");
@@ -150,10 +154,10 @@ fn back_door() {
 fn napkin() {
     println!("\n=== The napkin — identified straight from the file ===");
     let doc = fusion::parse(NAPKIN).expect("the napkin parses");
-    let e = identification::identify(&doc.graph, &["X"], &["Y"]).expect("identifiable");
-    println!("  P(y | do(x)) = {e}");
+    let estimand = identification::identify(&doc.graph, &["X"], &["Y"]).expect("identifiable");
+    println!("  P(y | do(x)) = {estimand}");
     assert_eq!(
-        e.to_string(),
+        estimand.to_string(),
         "[sum_{w} P(w) P(x, y | w, z)] / [sum_{w} P(w) P(x | w, z)]"
     );
 }
@@ -166,7 +170,7 @@ fn errors() {
         "<NODES>\nX\n<EDGES>\nX -> Q\n",
         "<NODES>\nX\nY\n<EDGES>\nX => Y\n",
     ] {
-        let err = fusion::parse(bad).expect_err("should not parse");
-        println!("  {err}");
+        let error = fusion::parse(bad).expect_err("should not parse");
+        println!("  {error}");
     }
 }

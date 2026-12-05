@@ -24,30 +24,30 @@ use why_data::graph::dseparation::Admg;
 use why_data::scm::{Dist, Model, expr};
 
 fn graph(directed: &[(&str, &str)], bidirected: &[(&str, &str)]) -> Admg {
-    let mut g = Admg::new();
-    for (a, b) in directed {
-        g.directed(a, b);
+    let mut diagram = Admg::new();
+    for (from, to) in directed {
+        diagram.directed(from, to);
     }
-    for (a, b) in bidirected {
-        g.bidirected(a, b);
+    for (from, to) in bidirected {
+        diagram.bidirected(from, to);
     }
-    g
+    diagram
 }
 
 fn part1() {
     println!("== 1. MAGs and PAGs (Exs. 16.4, 16.7) ==");
-    let g = graph(&[("A", "B"), ("B", "C"), ("C", "D")], &[("B", "D")]);
-    let m = mag(&g, &["A", "B", "C", "D"]).unwrap();
-    println!("Ex. 16.4, MAG of A -> B -> C -> D with B <-> D: {m}");
+    let diagram = graph(&[("A", "B"), ("B", "C"), ("C", "D")], &[("B", "D")]);
+    let ancestral_graph = mag(&diagram, &["A", "B", "C", "D"]).unwrap();
+    println!("Ex. 16.4, MAG of A -> B -> C -> D with B <-> D: {ancestral_graph}");
     assert_eq!(
-        m.edges(),
+        ancestral_graph.edges(),
         ["A --> B", "A --> D", "B --> C", "B --> D", "C --> D"]
     );
 
-    let g = graph(&[("A", "B"), ("D", "B"), ("B", "C")], &[("D", "C")]);
+    let diagram = graph(&[("A", "B"), ("D", "B"), ("B", "C")], &[("D", "C")]);
     let names = ["A", "B", "C", "D"];
-    println!("Fig. 16.5(a): {}", mag(&g, &names).unwrap());
-    let pag = fci(&names, &mut GraphOracle::new(g)).unwrap();
+    println!("Fig. 16.5(a): {}", mag(&diagram, &names).unwrap());
+    let pag = fci(&names, &mut GraphOracle::new(diagram)).unwrap();
     println!(
         "FCI (Ex. 16.7): {pag}; B -> C visible: {}, D -> C visible: {}",
         pag.is_visible("B", "C").unwrap(),
@@ -58,10 +58,10 @@ fn part1() {
 
 fn part2() {
     println!("\n== 2. Known interventions: I-FCI (Ex. 16.14) ==");
-    let g = graph(&[("X", "Y"), ("Z", "Y"), ("X", "W")], &[("X", "Y")]);
+    let diagram = graph(&[("X", "Y"), ("Z", "Y"), ("X", "W")], &[("X", "Y")]);
     let names = ["W", "X", "Y", "Z"];
     let targets: [&[&str]; 2] = [&[], &["X"]];
-    let mut oracle = AugmentedOracle::new(g.clone(), &targets).unwrap();
+    let mut oracle = AugmentedOracle::new(diagram.clone(), &targets).unwrap();
     println!(
         "invariances: P(Z) = P_X(Z) {}, P(W | X) = P_X(W | X) {}, P(Y | X) = P_X(Y | X) {}",
         oracle.invariant(0, 1, "Z", &[]).unwrap(),
@@ -69,7 +69,7 @@ fn part2() {
         oracle.invariant(0, 1, "Y", &["X"]).unwrap()
     );
     let ipag = i_fci(&names, &targets, &mut oracle).unwrap();
-    let pag = fci(&names, &mut GraphOracle::new(g)).unwrap();
+    let pag = fci(&names, &mut GraphOracle::new(diagram)).unwrap();
     println!("I-FCI: {ipag}");
     println!("FCI from P(V) alone: {pag}");
     assert_eq!(
@@ -80,48 +80,48 @@ fn part2() {
 
 fn part3() {
     println!("\n== 3. Unknown interventions: Ψ-FCI (Ex. 16.24, Fig. 16.16) ==");
-    let g = graph(
+    let diagram = graph(
         &[("Z", "X"), ("X", "Y"), ("Z", "Y"), ("Y", "W")],
         &[("X", "W")],
     );
-    let mut oracle = AugmentedOracle::new(g, &[&[], &["X"]]).unwrap();
+    let mut oracle = AugmentedOracle::new(diagram, &[&[], &["X"]]).unwrap();
     let pag = psi_fci(&["W", "X", "Y", "Z"], &mut oracle).unwrap();
     println!("Ψ-FCI on Ex. 16.24 (targets hidden from the learner): {pag}");
     assert!(pag.edges().contains(&"Y <-- Z".to_string()));
 
-    let g1 = graph(&[("X", "Y")], &[("X", "Y")]);
-    let g2 = graph(&[("Y", "X")], &[]);
-    let psi = psi_markov_equivalent(&g1, &[&[], &["X"]], &g2, &[&[], &["X", "Y"]]).unwrap();
-    let known = i_markov_equivalent(&g1, &g2, &[&[], &["X"]]).unwrap();
+    let diagram_1 = graph(&[("X", "Y")], &[("X", "Y")]);
+    let diagram_2 = graph(&[("Y", "X")], &[]);
+    let psi = psi_markov_equivalent(&diagram_1, &[&[], &["X"]], &diagram_2, &[&[], &["X", "Y"]]).unwrap();
+    let known = i_markov_equivalent(&diagram_1, &diagram_2, &[&[], &["X"]]).unwrap();
     println!(
         "Ex. 16.15: X -> Y, X <-> Y under ⟨∅, X⟩ vs Y -> X under ⟨∅, XY⟩: Ψ-equivalent {psi}; with the targets known to be ⟨∅, X⟩, I-equivalent {known}"
     );
     assert!(psi && !known);
     let targets: [&[&str]; 2] = [&[], &["X"]];
-    let mut oracle = AugmentedOracle::new(g1.clone(), &targets).unwrap();
+    let mut oracle = AugmentedOracle::new(diagram_1.clone(), &targets).unwrap();
     let names = ["X", "Y"];
     println!(
         "Fig. 16.16: Ψ-FCI {}; I-FCI {}; FCI {}",
         psi_fci(&names, &mut oracle).unwrap(),
         i_fci(&names, &targets, &mut oracle).unwrap(),
-        fci(&names, &mut GraphOracle::new(g1)).unwrap()
+        fci(&names, &mut GraphOracle::new(diagram_1)).unwrap()
     );
 }
 
 fn part4() {
     println!("\n== 4. Learning from samples ==");
-    let v = expr::var;
-    let m = Model::new(
+    let var = expr::var;
+    let model = Model::new(
         [
-            ("A".to_string(), v("UA")),
-            ("D".to_string(), expr::or([v("L"), v("UD")])),
+            ("A".to_string(), var("UA")),
+            ("D".to_string(), expr::or([var("L"), var("UD")])),
             (
                 "B".to_string(),
-                expr::or([expr::and([v("A"), v("D")]), v("UB")]),
+                expr::or([expr::and([var("A"), var("D")]), var("UB")]),
             ),
             (
                 "C".to_string(),
-                expr::or([expr::and([v("B"), v("UC1")]), expr::and([v("L"), v("UC2")])]),
+                expr::or([expr::and([var("B"), var("UC1")]), expr::and([var("L"), var("UC2")])]),
             ),
         ],
         [
@@ -135,31 +135,31 @@ fn part4() {
     )
     .unwrap();
     let names = ["A", "B", "C", "D"];
-    let all = m.world(m.observational()).world().variables().to_vec();
-    let at: Vec<usize> = names
+    let all = model.world(model.observational()).world().variables().to_vec();
+    let columns: Vec<usize> = names
         .iter()
-        .map(|n| all.iter().position(|a| a == n).unwrap())
+        .map(|name| all.iter().position(|variable| variable == name).unwrap())
         .collect();
     let mut state = 16u64;
     let mut uniform = move || {
         state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+        let mut mixed = state;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        ((mixed ^ (mixed >> 31)) >> 11) as f64 / (1u64 << 53) as f64
     };
-    for n in [500, 5_000, 20_000] {
-        let rows: Vec<Vec<String>> = m
-            .world(m.observational())
-            .sample(n, &mut uniform)
+    for sample_size in [500, 5_000, 20_000] {
+        let rows: Vec<Vec<String>> = model
+            .world(model.observational())
+            .sample(sample_size, &mut uniform)
             .unwrap()
             .into_iter()
-            .map(|r| at.iter().map(|&i| r[i].as_int().to_string()).collect())
+            .map(|row| columns.iter().map(|&column| row[column].as_int().to_string()).collect())
             .collect();
         let data = Dataset::from_records(names, rows).unwrap();
         let pag = fci(&names, &mut DataTests::g_test(&[&data], 0.01)).unwrap();
-        println!("FCI with G-tests (α = 0.01) on {n:>6} samples of Fig. 16.5's model: {pag}");
-        if n == 20_000 {
+        println!("FCI with G-tests (α = 0.01) on {sample_size:>6} samples of Fig. 16.5's model: {pag}");
+        if sample_size == 20_000 {
             assert_eq!(pag.edges(), ["A o-> B", "B --> C", "B <-o D", "C <-- D"]);
         }
     }

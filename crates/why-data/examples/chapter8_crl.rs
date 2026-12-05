@@ -21,54 +21,57 @@ fn check(label: &str, got: f64, want: f64, tol: f64) {
     assert!((got - want).abs() <= tol, "{label}: {got} vs {want}");
 }
 
-fn sigma(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+fn sigma(logit: f64) -> f64 {
+    1.0 / (1.0 + (-logit).exp())
 }
 
 /// The exact P(S1, X1, S2, X2, Y) of the DTR in Eq. 8.2 with α = 0
-/// (Table 8.5). Y's extra logistic noise U5 (Eq. 8.80) makes
+/// (Table 8.5). Ex. 8.1 gives the variables their meaning: the patient's
+/// `Condition` (S1), the `InitialTreatment` (X1), whether they are a
+/// `Responder` (S2), the `SecondaryTreatment` (X2) and days of `Abstinence` (Y). Y's extra logistic noise U5 (Eq. 8.80) makes
 /// P(Y = 1 | k) = ∫₀¹ σ(3u − 3k) du.
 fn dtr_table() -> Dataset {
-    let p_y = |k: f64| ((1.0 + (3.0 - 3.0 * k).exp()).ln() - (1.0 + (-3.0 * k).exp()).ln()) / 3.0;
-    let bern = |p: f64, v: u8| if v == 1 { p } else { 1.0 - p };
+    let p_y = |score: f64| ((1.0 + (3.0 - 3.0 * score).exp()).ln() - (1.0 + (-3.0 * score).exp()).ln()) / 3.0;
+    let bern = |probability: f64, value: u8| if value == 1 { probability } else { 1.0 - probability };
     let mut records = Vec::new();
     let mut weights = Vec::new();
     for bits in 0..32u8 {
-        let [s1, x1, s2, x2, y] = [4, 3, 2, 1, 0].map(|b| (bits >> b) & 1);
-        let f = |v: u8| f64::from(v);
-        let k = f(s1) + f(x1) + f(s1) * f(x1) - f(x2) + f(s2) * f(x2) - f(x1) * f(x2);
+        let [state_1, action_1, state_2, action_2, outcome] = [4, 3, 2, 1, 0].map(|bit| (bits >> bit) & 1);
+        let as_f64 = |value: u8| f64::from(value);
+        let score = as_f64(state_1) + as_f64(action_1) + as_f64(state_1) * as_f64(action_1) - as_f64(action_2) + as_f64(state_2) * as_f64(action_2) - as_f64(action_1) * as_f64(action_2);
         weights.push(
-            0.5 * bern(sigma(3.0 * f(s1)), x1)
-                * bern(sigma(0.1 + 0.1 * f(s1) + 0.1 * f(x1)), s2)
-                * bern(sigma(3.0 * f(s2)), x2)
-                * bern(p_y(k), y),
+            0.5 * bern(sigma(3.0 * as_f64(state_1)), action_1)
+                * bern(sigma(0.1 + 0.1 * as_f64(state_1) + 0.1 * as_f64(action_1)), state_2)
+                * bern(sigma(3.0 * as_f64(state_2)), action_2)
+                * bern(p_y(score), outcome),
         );
-        records.push([s1, x1, s2, x2, y].map(|v| v.to_string()));
+        records.push([state_1, action_1, state_2, action_2, outcome].map(|value| value.to_string()));
     }
-    Dataset::from_records(["S1", "X1", "S2", "X2", "Y"], records)
+    Dataset::from_records(["Condition", "InitialTreatment", "Responder", "SecondaryTreatment", "Abstinence"], records)
         .unwrap()
         .with_weights(weights)
         .unwrap()
 }
 
 fn main() {
-    let y = Reward::total(["Y"]);
-    let full = PolicySpace::new([("X1", &["S1"][..]), ("X2", &["S1", "X1", "S2"])]).unwrap();
+    let abstinence = Reward::total(["Abstinence"]);
+    let full = PolicySpace::new([("InitialTreatment", &["Condition"][..]), ("SecondaryTreatment", &["Condition", "InitialTreatment", "Responder"])]).unwrap();
 
     println!("Ex. 8.6: planning in the DTR, Π = {full}");
     let data = dtr_table();
-    let plan = optimize(&data, &full, &y).unwrap();
+    let plan = optimize(&data, &full, &abstinence).unwrap();
     println!("{}\n", plan.q[0]);
     println!("{}\n", plan.q[1]);
     println!("π* =\n{}\n", plan.policy);
     // Exactly 0.67574; the book sums its rounded Q-values.
-    check("E_π*[Y]", plan.value, 0.6758, 1e-4);
+    check("E_π*[Abstinence]", plan.value, 0.6758, 1e-4);
 
-    println!("\nEx. 8.16–8.17: evaluating π = (X1 ← 0, X2 ← 1) off-policy");
-    let pi = Deterministic(|x: &str, _: &State<'_>| if x == "X1" { "0" } else { "1" }.to_string());
-    check("IPW (Thm 8.2.1)", ipw(&data, &full, &y, &pi).unwrap(), 0.6757, 1e-4);
-    check("DP (Thm 8.2.2)", dp(&data, &full, &y, &pi).unwrap().value, 0.6757, 1e-4);
+    println!("\nEx. 8.16–8.17: evaluating π = (InitialTreatment ← 0, SecondaryTreatment ← 1) off-policy");
+    let policy = Deterministic(|action: &str, _: &State<'_>| if action == "InitialTreatment" { "0" } else { "1" }.to_string());
+    check("IPW (Thm 8.2.1)", ipw(&data, &full, &abstinence, &policy).unwrap(), 0.6757, 1e-4);
+    check("DP (Thm 8.2.2)", dp(&data, &full, &abstinence, &policy).unwrap().value, 0.6757, 1e-4);
 
+    let reward = Reward::total(["Y"]);
     println!("\nEx. 8.18: the confounded bandit X ← U < 0.8, Y ← U < 0.4 − 0.1·X");
     let bandit = Model::new(
         [
@@ -81,18 +84,18 @@ fn main() {
         [("U".to_string(), Dist::Categorical(vec![0.1; 10]))],
     )
     .unwrap();
-    let mut mab = Cdm::new(bandit, PolicySpace::bandit("X"), y.clone()).unwrap();
-    for v in mab.nuc().unwrap().violations {
-        println!("  NUC fails: {v}");
+    let mut mab = Cdm::new(bandit, PolicySpace::bandit("X"), reward.clone()).unwrap();
+    for violation in mab.nuc().unwrap().violations {
+        println!("  NUC fails: {violation}");
     }
     let arm0 = Deterministic(|_: &str, _: &State<'_>| "0".to_string());
     let obs = mab.observational_data().unwrap();
-    check("IPW E_{X←0}[Y] from P(X, Y)", ipw(&obs, mab.space(), &y, &arm0).unwrap(), 0.0, 1e-12);
+    check("IPW E_{X←0}[Y] from P(X, Y)", ipw(&obs, mab.space(), &reward, &arm0).unwrap(), 0.0, 1e-12);
     check("true E_{X←0}[Y]", mab.evaluate(&arm0).unwrap(), 0.4, 1e-12);
     let exp = mab.interventional_data(&mab.uniform()).unwrap();
     check(
         "IPW E_{X←0}[Y] from P_UNIF(X, Y) (Lem. 8.2.3)",
-        ipw(&exp, mab.space(), &y, &arm0).unwrap(),
+        ipw(&exp, mab.space(), &reward, &arm0).unwrap(),
         0.4,
         1e-12,
     );
@@ -101,14 +104,14 @@ fn main() {
     // Eq. 8.119 prints Y ← S1 ⊕ X1 ⊕ U3; Tables 8.7–8.8 need S1 ⊕ X2 ⊕ U3.
     let rare = || Dist::Bernoulli(0.1);
     let fair = || Dist::Bernoulli(0.5);
-    let v = expr::var;
-    let m = Model::new(
+    let var = expr::var;
+    let model = Model::new(
         [
-            ("S1".to_string(), v("U1")),
-            ("X1".to_string(), expr::xor(v("U1"), v("U4"))),
-            ("S2".to_string(), expr::xor(expr::xor(v("S1"), v("X1")), v("U2"))),
-            ("X2".to_string(), expr::xor(v("U2"), v("U5"))),
-            ("Y".to_string(), expr::xor(expr::xor(v("S1"), v("X2")), v("U3"))),
+            ("S1".to_string(), var("U1")),
+            ("X1".to_string(), expr::xor(var("U1"), var("U4"))),
+            ("S2".to_string(), expr::xor(expr::xor(var("S1"), var("X1")), var("U2"))),
+            ("X2".to_string(), expr::xor(var("U2"), var("U5"))),
+            ("Y".to_string(), expr::xor(expr::xor(var("S1"), var("X2")), var("U3"))),
         ],
         [
             ("U1".to_string(), rare()),
@@ -120,30 +123,30 @@ fn main() {
     )
     .unwrap();
     let space = PolicySpace::new([("X1", &["S1"][..]), ("X2", &["S1"])]).unwrap();
-    let mut cdm = Cdm::new(m, space.clone(), y.clone()).unwrap();
-    for v in cdm.nuc().unwrap().violations {
-        println!("  NUC fails: {v}");
+    let mut cdm = Cdm::new(model, space.clone(), reward.clone()).unwrap();
+    for violation in cdm.nuc().unwrap().violations {
+        println!("  NUC fails: {violation}");
     }
     let report = sequential_backdoor(&cdm.diagram(), &space, &["Y"]).unwrap();
-    for s in &report.stages {
+    for stage in &report.stages {
         println!(
             "  ({} ⊥ Y | {{{}}}) in G_(X̲, π…): {}",
-            s.action,
-            s.conditioning.join(", "),
-            s.holds
+            stage.action,
+            stage.conditioning.join(", "),
+            stage.holds
         );
     }
     assert!(report.holds());
-    let pi = Deterministic(|x: &str, s: &State<'_>| match x {
-        "X1" => s["S1"].to_string(),
-        _ => if &s["S1"] == "1" { "0" } else { "1" }.to_string(),
+    let policy = Deterministic(|action: &str, state: &State<'_>| match action {
+        "X1" => state["S1"].to_string(),
+        _ => if &state["S1"] == "1" { "0" } else { "1" }.to_string(),
     });
     let obs = cdm.observational_data().unwrap();
-    check("E_π[Y] in M*", cdm.evaluate(&pi).unwrap(), 0.9, 1e-12);
-    check("IPW from P(V)", ipw(&obs, &space, &y, &pi).unwrap(), 0.9, 1e-12);
-    check("DP from P(V)", dp(&obs, &space, &y, &pi).unwrap().value, 0.9, 1e-12);
+    check("E_π[Y] in M*", cdm.evaluate(&policy).unwrap(), 0.9, 1e-12);
+    check("IPW from P(V)", ipw(&obs, &space, &reward, &policy).unwrap(), 0.9, 1e-12);
+    check("DP from P(V)", dp(&obs, &space, &reward, &policy).unwrap().value, 0.9, 1e-12);
 
-    let task = Task::new(Regime::See, Assumptions::Diagram(cdm.diagram()), space, y.clone());
+    let task = Task::new(Regime::See, Assumptions::Diagram(cdm.diagram()), space, reward.clone());
     let learned = task.run(&mut cdm, Rollout { episodes: 20_000, seed: 1 }).unwrap();
     println!(
         "  Algorithm 19 from 20 000 observations, justified by {}:",
@@ -153,34 +156,34 @@ fn main() {
     check("  its estimated value", learned.plan.value, 0.9, 0.02);
 
     println!("\nExperiments 8.1–8.2, smaller: RCT vs UCB, Δ = 0.1, T = 5000, 20 runs");
-    let t = 5000;
+    let horizon = 5000;
     let runs = 20;
     let arms = [("0", 0.4), ("1", 0.3)];
     let gaps = [0.0, 0.1];
-    let n_star = rct_optimal_trials(0.1, t);
+    let n_star = rct_optimal_trials(0.1, horizon);
     println!("  Eq. 8.101: N* = {n_star} (natural log; the book's 878 uses log₁₀)");
-    for n in [100, 300, 500, 900] {
+    for trial_count in [100, 300, 500, 900] {
         let mut regret = 0.0;
         for seed in 0..runs {
-            let run = Rct { trials: n }
-                .run(&mut mab, &PolicySpace::bandit("X"), &y, Rollout { episodes: t, seed })
+            let run = Rct { trials: trial_count }
+                .run(&mut mab, &PolicySpace::bandit("X"), &reward, Rollout { episodes: horizon, seed })
                 .unwrap();
-            regret += run.pseudo_regret(&arms).unwrap()[t - 1];
+            regret += run.pseudo_regret(&arms).unwrap()[horizon - 1];
         }
         println!(
-            "  RCT N = {n:>3}: mean regret {:>6.1}   (Thm 8.2.4 bound {:.1})",
+            "  RCT N = {trial_count:>3}: mean regret {:>6.1}   (Thm 8.2.4 bound {:.1})",
             regret / runs as f64,
-            rct_regret_bound(&gaps, n, t)
+            rct_regret_bound(&gaps, trial_count, horizon)
         );
     }
     let mut regret = 0.0;
     for seed in 0..runs {
-        regret += Ucb.run(&mut mab, "X", &y, Rollout { episodes: t, seed }).unwrap().pseudo_regret(&arms).unwrap()[t - 1];
+        regret += Ucb.run(&mut mab, "X", &reward, Rollout { episodes: horizon, seed }).unwrap().pseudo_regret(&arms).unwrap()[horizon - 1];
     }
     let regret = regret / runs as f64;
     println!(
         "  UCB:        mean regret {regret:>6.1}   (Thm 8.2.5 bound {:.1})",
-        ucb_regret_bound(&gaps, t)
+        ucb_regret_bound(&gaps, horizon)
     );
-    assert!(regret < ucb_regret_bound(&gaps, t));
+    assert!(regret < ucb_regret_bound(&gaps, horizon));
 }

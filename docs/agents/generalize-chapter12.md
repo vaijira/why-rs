@@ -57,7 +57,9 @@ Facts that are easy to get wrong:
 draw random diagrams, inputs (any domain, natural, atomic or soft) and
 regimes. They check every estimand against the exact target quantity, and
 check that target-only data decide exactly what C-INFER does. Exs. 12.11,
-12.14 and 12.15 reproduce Eqs. 12.53, 12.75 and 12.77 verbatim.
+12.14 and 12.15 reproduce Eqs. 12.53, 12.75 and 12.77 verbatim, up to the
+variable names: the example names the variables of Exs. 12.14 and 12.15
+after what they stand for (Ex. 12.8's loan study, compulsory schooling).
 
 Book notes: Ex. 12.13 fixes `x1` (Eq. 12.66's indicator) although `σ*`
 says `σ_{X1} = P̂(X1)`, and Eq. 12.33 sums it. The tests sum it. Exercise

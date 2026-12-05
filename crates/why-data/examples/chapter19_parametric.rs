@@ -24,56 +24,57 @@ use why_data::parametric::{
 };
 
 fn graph(directed: &[(&str, &str)], bidirected: &[(&str, &str)]) -> Admg {
-    let mut g = Admg::new();
-    for (a, b) in directed {
-        g.directed(a, b);
+    let mut diagram = Admg::new();
+    for (from, to) in directed {
+        diagram.directed(from, to);
     }
-    for (a, b) in bidirected {
-        g.bidirected(a, b);
+    for (from, to) in bidirected {
+        diagram.bidirected(from, to);
     }
-    g
+    diagram
 }
 
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() < 1e-9
+fn close(left: f64, right: f64) -> bool {
+    (left - right).abs() < 1e-9
 }
 
 fn part1() {
     println!("== 1. Linear SCMs ==");
-    // Ex. 19.2: confounding biases the regression slope.
-    let bow = graph(&[("X", "Y")], &[("X", "Y")]);
-    let m = LinearScm::new(&bow, &[("X", "Y", 0.5)], &[], &[("X", "Y", 0.3)]).unwrap();
-    let s = m.covariance();
+    // Ex. 19.2: confounding biases the regression slope. X is the amount of
+    // `Medicine` taken, Y the `Antibodies` in the body.
+    let bow = graph(&[("Medicine", "Antibodies")], &[("Medicine", "Antibodies")]);
+    let scm = LinearScm::new(&bow, &[("Medicine", "Antibodies", 0.5)], &[], &[("Medicine", "Antibodies", 0.3)]).unwrap();
+    let covariance = scm.covariance();
     println!(
-        "bow: λ_xy = 0.5 but regressing Y on X gives {:.2}; single door: {:?}",
-        s.regression("Y", "X", &[]).unwrap(),
-        single_door(&bow, "X", "Y").unwrap()
+        "bow: λ_xy = 0.5 but regressing Antibodies on Medicine gives {:.2}; single door: {:?}",
+        covariance.regression("Antibodies", "Medicine", &[]).unwrap(),
+        single_door(&bow, "Medicine", "Antibodies").unwrap()
     );
 
     // Ex. 19.16: W is the single door.
-    let g = graph(
+    let diagram = graph(
         &[("W", "X"), ("W", "Y"), ("X", "Y")],
         &[("X", "T"), ("T", "Y")],
     );
-    let m = LinearScm::new(
-        &g,
+    let scm = LinearScm::new(
+        &diagram,
         &[("W", "X", 0.8), ("W", "Y", -0.6), ("X", "Y", 0.4)],
         &[],
         &[("X", "T", 0.2), ("T", "Y", 0.3)],
     )
     .unwrap();
-    let z = single_door(&g, "X", "Y").unwrap().unwrap();
-    let beta = m.covariance().regression("Y", "X", &["W"]).unwrap();
-    println!("Ex. 19.16: single door {z:?}, β_{{yx.w}} = {beta:.3} = λ_xy");
+    let single_door_set = single_door(&diagram, "X", "Y").unwrap().unwrap();
+    let beta = scm.covariance().regression("Y", "X", &["W"]).unwrap();
+    println!("Ex. 19.16: single door {single_door_set:?}, β_{{yx.w}} = {beta:.3} = λ_xy");
     assert!(close(beta, 0.4));
 
     // Ex. 19.17: the back door identifies the total effect.
-    let g = graph(
+    let diagram = graph(
         &[("S", "X"), ("S", "Y"), ("X", "W"), ("W", "Y"), ("X", "Y")],
         &[("S", "X"), ("W", "Y")],
     );
-    let m = LinearScm::new(
-        &g,
+    let scm = LinearScm::new(
+        &diagram,
         &[
             ("S", "X", 0.7),
             ("S", "Y", 0.5),
@@ -85,31 +86,31 @@ fn part1() {
         &[("S", "X", 0.2), ("W", "Y", 0.25)],
     )
     .unwrap();
-    let z = back_door(&g, "X", "Y").unwrap().unwrap();
-    let beta = m.covariance().regression("Y", "X", &["S"]).unwrap();
+    let back_door_set = back_door(&diagram, "X", "Y").unwrap().unwrap();
+    let beta = scm.covariance().regression("Y", "X", &["S"]).unwrap();
     println!(
-        "Ex. 19.17: back door {z:?}, β = {beta:.3} = δ_xy = λ_xw λ_wy + λ_xy = {:.3}",
+        "Ex. 19.17: back door {back_door_set:?}, β = {beta:.3} = δ_xy = λ_xw λ_wy + λ_xy = {:.3}",
         0.6 * 0.9 + 0.3
     );
     assert!(close(beta, 0.6 * 0.9 + 0.3));
 
     // Ex. 19.19: a conditional instrument.
-    let g = graph(
+    let diagram = graph(
         &[("W", "Z"), ("Z", "X"), ("X", "Y")],
         &[("X", "Y"), ("W", "Y")],
     );
-    let m = LinearScm::new(
-        &g,
+    let scm = LinearScm::new(
+        &diagram,
         &[("W", "Z", 0.9), ("Z", "X", 0.7), ("X", "Y", -0.4)],
         &[],
         &[("X", "Y", 0.3), ("W", "Y", 0.2)],
     )
     .unwrap();
-    let (z, w) = conditional_instrument(&g, "X", "Y").unwrap().unwrap();
-    let s = m.covariance();
-    let ws: Vec<&str> = w.iter().map(String::as_str).collect();
-    let est = s.regression("Y", &z, &ws).unwrap() / s.regression("X", &z, &ws).unwrap();
-    println!("Ex. 19.19: instrument {z} given {w:?}: λ_xy = {est:.3}");
+    let (instrument, conditioning) = conditional_instrument(&diagram, "X", "Y").unwrap().unwrap();
+    let covariance = scm.covariance();
+    let conditioning_refs: Vec<&str> = conditioning.iter().map(String::as_str).collect();
+    let est = covariance.regression("Y", &instrument, &conditioning_refs).unwrap() / covariance.regression("X", &instrument, &conditioning_refs).unwrap();
+    println!("Ex. 19.19: instrument {instrument} given {conditioning:?}: λ_xy = {est:.3}");
     assert!(close(est, -0.4));
 
     // Exs. 19.20, 19.21, 19.28: instrumental sets and the flow-graph rank.
@@ -136,76 +137,76 @@ fn part1() {
     );
     let mut ex28 = ex21.clone();
     ex28.bidirected("Z2", "X2");
-    for (name, g) in [
+    for (name, diagram) in [
         ("Ex. 19.20", &ex20),
         ("Ex. 19.21", &ex21),
         ("Ex. 19.28", &ex28),
     ] {
-        let rank = generic_rank(g, &["Z1", "Z2"], &["X1", "X2"]).unwrap();
-        let (z, x) = instrumental_set(g, "Y").unwrap();
-        println!("{name}: rank Σ_{{Z,X}} = {rank}; instrumental set {z:?} for {x:?}");
+        let rank = generic_rank(diagram, &["Z1", "Z2"], &["X1", "X2"]).unwrap();
+        let (instruments, treatments) = instrumental_set(diagram, "Y").unwrap();
+        println!("{name}: rank Σ_{{Z,X}} = {rank}; instrumental set {instruments:?} for {treatments:?}");
     }
 }
 
 fn part2() {
     println!("\n== 2. Monotonicity ==");
     // Sec. 19.7.6.2: Z age, X sex, M education, Y income.
-    let pm = [[0.25, 0.5, 0.25], [0.5, 0.3, 0.2]];
-    let py = [[[0.1, 0.8], [0.9, 0.6]], [[0.4, 0.9], [0.1, 0.8]]];
-    let m_of = |x: u8, u: usize| u8::from(u == 0) + x * u8::from(u == 1);
+    let p_noise = [[0.25, 0.5, 0.25], [0.5, 0.3, 0.2]];
+    let p_income = [[[0.1, 0.8], [0.9, 0.6]], [[0.4, 0.9], [0.1, 0.8]]];
+    let education_of = |sex: u8, noise: usize| u8::from(noise == 0) + sex * u8::from(noise == 1);
     let mut joint: BTreeMap<[u8; 4], f64> = BTreeMap::new();
-    for z in 0..2usize {
-        for x in 0..2u8 {
-            for (u, pu) in pm[z].iter().enumerate() {
-                let m = m_of(x, u);
-                let p1 = py[z][usize::from(x)][usize::from(m)];
-                for y in 0..2u8 {
-                    *joint.entry([z as u8, x, m, y]).or_insert(0.0) +=
-                        0.25 * pu * if y == 1 { p1 } else { 1.0 - p1 };
+    for age in 0..2usize {
+        for sex in 0..2u8 {
+            for (noise, noise_probability) in p_noise[age].iter().enumerate() {
+                let education = education_of(sex, noise);
+                let p_income_1 = p_income[age][usize::from(sex)][usize::from(education)];
+                for income in 0..2u8 {
+                    *joint.entry([age as u8, sex, education, income]).or_insert(0.0) +=
+                        0.25 * noise_probability * if income == 1 { p_income_1 } else { 1.0 - p_income_1 };
                 }
             }
         }
     }
     let rows: Vec<Vec<String>> = joint
         .keys()
-        .map(|k| k.iter().map(u8::to_string).collect())
+        .map(|key| key.iter().map(u8::to_string).collect())
         .collect();
-    let p = Dataset::from_records(["Z", "X", "M", "Y"], rows)
+    let data = Dataset::from_records(["Age", "Sex", "Education", "Income"], rows)
         .unwrap()
         .with_weights(joint.values().copied().collect())
         .unwrap();
-    let g = graph(
-        &[("Z", "M"), ("Z", "Y"), ("X", "M"), ("X", "Y"), ("M", "Y")],
+    let diagram = graph(
+        &[("Age", "Education"), ("Age", "Income"), ("Sex", "Education"), ("Sex", "Income"), ("Education", "Income")],
         &[],
     );
-    let cgma = Cgma::new(&g, &[("X", "M", Sign::Positive)]).unwrap();
-    let te = cgma.m_id(&[("Y", &[("X", 1)], 1)], &[], &p).unwrap()
-        - cgma.m_id(&[("Y", &[("X", 0)], 1)], &[], &p).unwrap();
+    let cgma = Cgma::new(&diagram, &[("Sex", "Education", Sign::Positive)]).unwrap();
+    let total_effect = cgma.m_id(&[("Income", &[("Sex", 1)], 1)], &[], &data).unwrap()
+        - cgma.m_id(&[("Income", &[("Sex", 0)], 1)], &[], &data).unwrap();
     println!(
-        "total effect of sex on income: {te:.3} (the book reports 0.175 from a sample; exactly 0.205)"
+        "total effect of sex on income: {total_effect:.3} (the book reports 0.175 from a sample; exactly 0.205)"
     );
-    assert!(close(te, 0.205));
-    for z in 0..2u8 {
-        for m in 0..2u8 {
-            let given: [Event<'_>; 2] = [("Z", &[], z), ("M", &[], m)];
-            let te_zm = cgma.m_id(&[("Y", &[("X", 1)], 1)], &given, &p).unwrap()
-                - cgma.m_id(&[("Y", &[("X", 0)], 1)], &given, &p).unwrap();
-            let tv = py[usize::from(z)][1][usize::from(m)] - py[usize::from(z)][0][usize::from(m)];
-            println!("  z = {z}, m = {m}: (z, m)-TE = {te_zm:+.3}, naive (z, m)-TV = {tv:+.3}");
+    assert!(close(total_effect, 0.205));
+    for age in 0..2u8 {
+        for education in 0..2u8 {
+            let given: [Event<'_>; 2] = [("Age", &[], age), ("Education", &[], education)];
+            let te_zm = cgma.m_id(&[("Income", &[("Sex", 1)], 1)], &given, &data).unwrap()
+                - cgma.m_id(&[("Income", &[("Sex", 0)], 1)], &given, &data).unwrap();
+            let total_variation = p_income[usize::from(age)][1][usize::from(education)] - p_income[usize::from(age)][0][usize::from(education)];
+            println!("  age = {age}, education = {education}: (z, m)-TE = {te_zm:+.3}, naive (z, m)-TV = {total_variation:+.3}");
         }
     }
-    let plain = Cgma::new(&g, &[]).unwrap();
+    let plain = Cgma::new(&diagram, &[]).unwrap();
     let refused = plain.m_id(
-        &[("Y", &[("X", 1)], 1)],
-        &[("Z", &[], 1), ("M", &[], 1)],
-        &p,
+        &[("Income", &[("Sex", 1)], 1)],
+        &[("Age", &[], 1), ("Education", &[], 1)],
+        &data,
     );
-    println!("without X -> M monotone: {}", refused.unwrap_err());
+    println!("without Sex -> Education monotone: {}", refused.unwrap_err());
 
     // LATE in the IV graph (Ex. 19.34): the compliers' share is the Wald
     // denominator.
-    let iv = graph(&[("Z", "X"), ("X", "Y")], &[("X", "Y")]);
-    let cg = Cgma::new(&iv, &[("Z", "X", Sign::Positive)]).unwrap();
+    let iv_graph = graph(&[("Z", "X"), ("X", "Y")], &[("X", "Y")]);
+    let iv_cgma = Cgma::new(&iv_graph, &[("Z", "X", Sign::Positive)]).unwrap();
     let rows = [
         ["0", "0", "0"],
         ["0", "1", "1"],
@@ -216,7 +217,7 @@ fn part2() {
         .unwrap()
         .with_weights(vec![0.4, 0.1, 0.35, 0.15])
         .unwrap();
-    let compliers = cg.m_id(
+    let compliers = iv_cgma.m_id(
         &[("X", &[("Z", 0)], 0), ("X", &[("Z", 1)], 1)],
         &[],
         &piv,

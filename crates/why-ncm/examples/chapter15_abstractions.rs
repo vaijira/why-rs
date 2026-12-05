@@ -28,160 +28,165 @@ use why_data::scm::{Dist, Model, expr};
 use why_ncm::{Experiment, NcmConfig, Objective, neural_abstract_id};
 
 fn graph(directed: &[(&str, &str)], bidirected: &[(&str, &str)]) -> Admg {
-    let mut g = Admg::new();
-    for (a, b) in directed {
-        g.directed(a, b);
+    let mut diagram = Admg::new();
+    for (from, to) in directed {
+        diagram.directed(from, to);
     }
-    for (a, b) in bidirected {
-        g.bidirected(a, b);
+    for (from, to) in bidirected {
+        diagram.bidirected(from, to);
     }
-    g
+    diagram
 }
 
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() < 1e-9
+fn close(left: f64, right: f64) -> bool {
+    (left - right).abs() < 1e-9
 }
 
-/// `M_L` of Ex. 15.5.
+/// `M_L` of Ex. 15.5, a cancer drug given in two doses. The book's A and B
+/// are taking the `FirstDose` and the `SecondDose`, Y is `Recovery` and R a
+/// `Wealth`y background; `UWealth` is its U_RY, shared with `Recovery`.
 fn drug() -> Model {
-    let v = expr::var;
+    let var = expr::var;
     Model::new(
         [
-            ("R".to_string(), v("URY")),
-            ("A".to_string(), expr::xor(v("R"), v("UA"))),
+            ("Wealth".to_string(), var("UWealth")),
+            ("FirstDose".to_string(), expr::xor(var("Wealth"), var("UFirstDose"))),
             (
-                "B".to_string(),
-                expr::xor(expr::and([v("R"), v("A")]), v("UB")),
+                "SecondDose".to_string(),
+                expr::xor(expr::and([var("Wealth"), var("FirstDose")]), var("USecondDose")),
             ),
             (
-                "Y".to_string(),
-                expr::xor(expr::and([v("A"), v("B"), v("URY")]), v("UY")),
+                "Recovery".to_string(),
+                expr::xor(expr::and([var("FirstDose"), var("SecondDose"), var("UWealth")]), var("URecovery")),
             ),
         ],
         [
-            ("URY".to_string(), Dist::Bernoulli(0.5)),
-            ("UA".to_string(), Dist::Bernoulli(0.2)),
-            ("UB".to_string(), Dist::Bernoulli(0.2)),
-            ("UY".to_string(), Dist::Bernoulli(0.1)),
+            ("UWealth".to_string(), Dist::Bernoulli(0.5)),
+            ("UFirstDose".to_string(), Dist::Bernoulli(0.2)),
+            ("USecondDose".to_string(), Dist::Bernoulli(0.2)),
+            ("URecovery".to_string(), Dist::Bernoulli(0.1)),
         ],
     )
     .unwrap()
 }
 
-fn drug_tau(with_r: bool) -> Abstraction {
-    let both = |v: &[&str]| if v == ["1", "1"] { "1" } else { "0" }.to_string();
-    let t = Abstraction::new()
-        .cluster("X", &["A", "B"], both)
+fn drug_tau(with_wealth: bool) -> Abstraction {
+    let both = |values: &[&str]| if values == ["1", "1"] { "1" } else { "0" }.to_string();
+    let abstraction = Abstraction::new()
+        .cluster("BothDoses", &["FirstDose", "SecondDose"], both)
         .unwrap()
-        .keep("Y")
+        .keep("Recovery")
         .unwrap();
-    if with_r { t.keep("R").unwrap() } else { t }
+    if with_wealth { abstraction.keep("Wealth").unwrap() } else { abstraction }
 }
 
 fn drug_graph() -> Admg {
     graph(
-        &[("R", "A"), ("R", "B"), ("A", "B"), ("A", "Y"), ("B", "Y")],
-        &[("R", "Y")],
+        &[("Wealth", "FirstDose"), ("Wealth", "SecondDose"), ("FirstDose", "SecondDose"), ("FirstDose", "Recovery"), ("SecondDose", "Recovery")],
+        &[("Wealth", "Recovery")],
     )
 }
 
 /// `P(V)` of a structural model as a weighted data set.
-fn observational(m: &Model, vars: &[&str]) -> Dataset {
-    let t = m
-        .world(m.observational())
+fn observational(model: &Model, vars: &[&str]) -> Dataset {
+    let table = model
+        .world(model.observational())
         .probability_table(Some(vars))
         .unwrap();
-    let rows: Vec<Vec<String>> = t
+    let rows: Vec<Vec<String>> = table
         .rows
         .iter()
-        .map(|(r, _)| r.iter().map(|x| x.as_int().to_string()).collect())
+        .map(|(row, _)| row.iter().map(|value| value.as_int().to_string()).collect())
         .collect();
-    let w = t.rows.iter().map(|(_, p)| *p).collect();
+    let weights = table.rows.iter().map(|(_, probability)| *probability).collect();
     Dataset::from_records(vars.iter().copied(), rows)
         .unwrap()
-        .with_weights(w)
+        .with_weights(weights)
         .unwrap()
 }
 
 fn part1() {
     println!("== 1. Q-τ consistency and Algorithm 51 (Exs. 15.5-15.8) ==");
-    let v = expr::var;
+    let var = expr::var;
     let tau = drug_tau(false);
     let mut low = drug();
-    // M_H of Eq. 15.33 equates correlation with causation.
+    // M_H of Eq. 15.33 equates correlation with causation. Its X is the
+    // cluster of both doses.
     let mut naive = Model::new(
         [
-            ("X".to_string(), v("UX")),
+            ("BothDoses".to_string(), var("UBothDoses")),
             (
-                "Y".to_string(),
+                "Recovery".to_string(),
                 expr::or([
-                    expr::and([expr::not(v("X")), v("UY0")]),
-                    expr::and([v("X"), v("UY1")]),
+                    expr::and([expr::not(var("BothDoses")), var("URecovery0")]),
+                    expr::and([var("BothDoses"), var("URecovery1")]),
                 ]),
             ),
         ],
         [
-            ("UX".to_string(), Dist::Bernoulli(0.34)),
-            ("UY0".to_string(), Dist::Bernoulli(0.1)),
-            ("UY1".to_string(), Dist::Bernoulli(0.852941)),
+            ("UBothDoses".to_string(), Dist::Bernoulli(0.34)),
+            ("URecovery0".to_string(), Dist::Bernoulli(0.1)),
+            ("URecovery1".to_string(), Dist::Bernoulli(0.852941)),
         ],
     )
     .unwrap();
-    let l1 = layer_consistency(&mut low, &mut naive, &tau, 1, 1e-6).unwrap();
-    let l2 = layer_consistency(&mut low, &mut naive, &tau, 2, 1e-6).unwrap();
-    let effect = [Term::new(&[("A", "1"), ("B", "1")], &[("Y", "1")]).unwrap()];
-    let (q, tq) = q_consistency(&mut low, &mut naive, &tau, &effect).unwrap();
+    let layer1 = layer_consistency(&mut low, &mut naive, &tau, 1, 1e-6).unwrap();
+    let layer2 = layer_consistency(&mut low, &mut naive, &tau, 2, 1e-6).unwrap();
+    let effect = [Term::new(&[("FirstDose", "1"), ("SecondDose", "1")], &[("Recovery", "1")]).unwrap()];
+    let (low_effect, high_effect) = q_consistency(&mut low, &mut naive, &tau, &effect).unwrap();
     println!(
-        "Eq. 15.33's M_H: L1-τ consistent {}, L2-τ consistent {}; P(Y_(A=1,B=1) = 1) = {q:.3} vs P(Y_(X=1) = 1) = {tq:.3}",
-        l1.holds, l2.holds
+        "Eq. 15.33's M_H: L1-τ consistent {}, L2-τ consistent {}; P(Recovery_(FirstDose=1,SecondDose=1) = 1) = {low_effect:.3} vs P(Recovery_(BothDoses=1) = 1) = {high_effect:.3}",
+        layer1.holds, layer2.holds
     );
-    assert!(l1.holds && !l2.holds && close(q, 0.5));
+    assert!(layer1.holds && !layer2.holds && close(low_effect, 0.5));
 
-    // Exs. 15.6-15.7: total cholesterol breaks the AIC, the difference not.
+    // Exs. 15.6-15.7: total cholesterol breaks the AIC, the difference not. A
+    // poor `Diet` (X) causes `HeartDisease` (Y) through HDL and LDL, clustered
+    // into `Cholesterol` (C).
     let mut chol = Model::new(
         [
-            ("X".to_string(), v("UX")),
-            ("HDL".to_string(), expr::xor(v("X"), v("UC1"))),
-            ("LDL".to_string(), expr::xor(v("X"), v("UC2"))),
+            ("Diet".to_string(), var("UDiet")),
+            ("HDL".to_string(), expr::xor(var("Diet"), var("UHDL"))),
+            ("LDL".to_string(), expr::xor(var("Diet"), var("ULDL"))),
             (
-                "Y".to_string(),
-                expr::xor(expr::and([v("LDL"), expr::not(v("HDL"))]), v("UY")),
+                "HeartDisease".to_string(),
+                expr::xor(expr::and([var("LDL"), expr::not(var("HDL"))]), var("UHeartDisease")),
             ),
         ],
         [
-            ("UX".to_string(), Dist::Bernoulli(0.5)),
-            ("UC1".to_string(), Dist::Bernoulli(0.1)),
-            ("UC2".to_string(), Dist::Bernoulli(0.1)),
-            ("UY".to_string(), Dist::Bernoulli(0.1)),
+            ("UDiet".to_string(), Dist::Bernoulli(0.5)),
+            ("UHDL".to_string(), Dist::Bernoulli(0.1)),
+            ("ULDL".to_string(), Dist::Bernoulli(0.1)),
+            ("UHeartDisease".to_string(), Dist::Bernoulli(0.1)),
         ],
     )
     .unwrap();
-    for (name, f) in [
+    for (name, combine) in [
         (
             "TC = HDL + LDL",
-            (|a: i32, b: i32| a + b) as fn(i32, i32) -> i32,
+            (|hdl: i32, ldl: i32| hdl + ldl) as fn(i32, i32) -> i32,
         ),
-        ("Z = LDL - HDL", |a, b| b - a),
+        ("Z = LDL - HDL", |hdl, ldl| ldl - hdl),
     ] {
-        let t = Abstraction::new()
-            .keep("X")
+        let abstraction = Abstraction::new()
+            .keep("Diet")
             .unwrap()
-            .cluster("C", &["HDL", "LDL"], move |x| {
-                f(x[0].parse().unwrap(), x[1].parse().unwrap()).to_string()
+            .cluster("Cholesterol", &["HDL", "LDL"], move |values| {
+                combine(values[0].parse().unwrap(), values[1].parse().unwrap()).to_string()
             })
             .unwrap()
-            .keep("Y")
+            .keep("HeartDisease")
             .unwrap();
-        match abstract_invariance(&mut chol, &t).unwrap() {
+        match abstract_invariance(&mut chol, &abstraction).unwrap() {
             Some(violation) => println!("{name}: the AIC fails ({violation})"),
             None => {
-                let mut high = construct(chol.clone(), t.clone()).unwrap();
-                let c = layer_consistency(&mut chol, &mut high, &t, 3, 1e-12).unwrap();
+                let mut high = construct(chol.clone(), abstraction.clone()).unwrap();
+                let consistency = layer_consistency(&mut chol, &mut high, &abstraction, 3, 1e-12).unwrap();
                 println!(
                     "{name}: the AIC holds; Algorithm 51's M_H is L3-τ consistent: {}",
-                    c.holds
+                    consistency.holds
                 );
-                assert!(c.holds);
+                assert!(consistency.holds);
             }
         }
     }
@@ -189,38 +194,38 @@ fn part1() {
     // Ex. 15.8.
     let mut built = construct(drug(), tau.clone()).unwrap();
     let joint = built
-        .joint(&tau, &[vec![("X".into(), "1".into())]])
+        .joint(&tau, &[vec![("BothDoses".into(), "1".into())]])
         .unwrap();
-    let p: f64 = joint
+    let probability: f64 = joint
         .iter()
-        .filter(|(k, _)| k[1] == "1")
-        .map(|(_, p)| p)
+        .filter(|(key, _)| key[1] == "1")
+        .map(|(_, probability)| probability)
         .sum();
-    println!("Algorithm 51 on Ex. 15.5: P(Y_(X=1) = 1) = {p:.3} (Eq. 15.65)");
-    assert!(close(p, 0.5));
+    println!("Algorithm 51 on Ex. 15.5: P(Recovery_(BothDoses=1) = 1) = {probability:.3} (Eq. 15.65)");
+    assert!(close(probability, 0.5));
 }
 
 fn part2() {
     println!("\n== 2. Abstract identification (Exs. 15.9-15.10) ==");
-    let low_data = observational(&drug(), &["R", "A", "B", "Y"]);
-    let g = drug_graph();
-    for with_r in [false, true] {
-        let tau = drug_tau(with_r);
-        let gc = tau.cdag(&g).unwrap();
-        let q = CtfQuery::parse(&gc, "P(y_x)").unwrap();
-        let name = if with_r {
-            "C = {AB, Y, R}"
+    let low_data = observational(&drug(), &["Wealth", "FirstDose", "SecondDose", "Recovery"]);
+    let diagram = drug_graph();
+    for with_wealth in [false, true] {
+        let tau = drug_tau(with_wealth);
+        let cdag = tau.cdag(&diagram).unwrap();
+        let query = CtfQuery::parse(&cdag, "P(recovery_bothdoses)").unwrap();
+        let name = if with_wealth {
+            "C = {BothDoses, Recovery, Wealth}"
         } else {
-            "C = {AB, Y}"
+            "C = {BothDoses, Recovery}"
         };
-        let symbolic = abstract_identify(&g, &tau, &q, &[Input::observational()]);
-        let objective = Objective::new(q.clone(), &[("X", "1"), ("Y", "1")]).unwrap();
+        let symbolic = abstract_identify(&diagram, &tau, &query, &[Input::observational()]);
+        let objective = Objective::new(query.clone(), &[("BothDoses", "1"), ("Recovery", "1")]).unwrap();
         let config = NcmConfig {
-            epochs: if with_r { 3000 } else { 1000 },
+            epochs: if with_wealth { 3000 } else { 1000 },
             ..NcmConfig::default()
         };
         let neural = neural_abstract_id(
-            &g,
+            &diagram,
             &tau,
             &objective,
             &[Experiment::observational(low_data.clone())],
@@ -228,14 +233,14 @@ fn part2() {
         )
         .unwrap();
         match symbolic {
-            Ok(d) => {
-                let p =
-                    abstract_estimate(&g, &tau, &q, &[("X", "1"), ("Y", "1")], &low_data).unwrap();
+            Ok(identified) => {
+                let probability =
+                    abstract_estimate(&diagram, &tau, &query, &[("BothDoses", "1"), ("Recovery", "1")], &low_data).unwrap();
                 println!(
-                    "{name}: τ-ID, P(Y_(X=1) = 1) = {} = {p:.3}; Algorithm 52: [{:.3}, {:.3}]",
-                    d.estimand, neural.min, neural.max
+                    "{name}: τ-ID, P(Recovery_(BothDoses=1) = 1) = {} = {probability:.3}; Algorithm 52: [{:.3}, {:.3}]",
+                    identified.estimand, neural.min, neural.max
                 );
-                assert!(close(p, 0.5) && neural.identifiable);
+                assert!(close(probability, 0.5) && neural.identifiable);
             }
             Err(_) => {
                 println!(
@@ -254,132 +259,136 @@ struct Rng(u64);
 impl Rng {
     fn unit(&mut self) -> f64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        (z ^ (z >> 31)) as f64 / u64::MAX as f64
+        let mut mixed = self.0;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        (mixed ^ (mixed >> 31)) as f64 / u64::MAX as f64
     }
 }
 
 fn part3() {
     println!("\n== 3. The nutrition study (Sec. 15.5.1) ==");
-    let v = expr::var;
+    let var = expr::var;
     let int = expr::int;
-    let uniform = |n: usize| Dist::Categorical(vec![1.0 / n as f64; n]);
-    let unhealthy = || expr::ge(v("D"), int(4));
+    let uniform = |states: usize| Dist::Categorical(vec![1.0 / states as f64; states]);
+    let unhealthy = || expr::ge(var("Dish"), int(4));
     let calories = || {
         expr::add(
-            expr::add(expr::mul(int(4), v("C")), expr::mul(int(9), v("F"))),
-            expr::mul(int(4), v("P")),
+            expr::add(expr::mul(int(4), var("Carbs")), expr::mul(int(9), var("Fat"))),
+            expr::mul(int(4), var("Protein")),
         )
     };
-    // Four restaurants (R) shape both the dish and the patron's BMI. Dishes
+    // Ex. 15.3's variables: the `Restaurant` (R), the `Dish` (D), its `Carbs`
+    // (C), `Fat` (F) and `Protein` (P), and the patron's `Bmi` (B). The
+    // abstraction's DH, Z and BH are `Unhealthy`, high `Calories` and
+    // `Overweight`; `UPreference` (U_H) decides how often a dish is unhealthy.
+    // Four restaurants shape both the dish and the patron's BMI. Dishes
     // 4-7 are unhealthy and richer in carbohydrates and fat; BMI reads the
     // calories only through whether they reach 58.
     let mut low = Model::new(
         [
-            ("R".to_string(), v("UR")),
+            ("Restaurant".to_string(), var("URestaurant")),
             (
-                "D".to_string(),
+                "Dish".to_string(),
                 expr::add(
-                    v("UD"),
+                    var("UDish"),
                     expr::mul(
                         int(4),
-                        expr::lt(v("UH"), expr::add(int(2), expr::mul(int(2), v("R")))),
+                        expr::lt(var("UPreference"), expr::add(int(2), expr::mul(int(2), var("Restaurant")))),
                     ),
                 ),
             ),
             (
-                "C".to_string(),
-                expr::add(expr::add(int(2), expr::mul(int(3), unhealthy())), v("UC")),
+                "Carbs".to_string(),
+                expr::add(expr::add(int(2), expr::mul(int(3), unhealthy())), var("UCarbs")),
             ),
             (
-                "F".to_string(),
-                expr::add(expr::add(int(1), expr::mul(int(2), unhealthy())), v("UF")),
+                "Fat".to_string(),
+                expr::add(expr::add(int(1), expr::mul(int(2), unhealthy())), var("UFat")),
             ),
-            ("P".to_string(), expr::add(int(2), v("UP"))),
+            ("Protein".to_string(), expr::add(int(2), var("UProtein"))),
             (
-                "B".to_string(),
+                "Bmi".to_string(),
                 expr::add(
                     expr::add(int(20), expr::mul(int(3), expr::ge(calories(), int(58)))),
-                    expr::add(v("R"), v("UB")),
+                    expr::add(var("Restaurant"), var("UBmi")),
                 ),
             ),
         ],
         [
-            ("UR".to_string(), uniform(4)),
-            ("UH".to_string(), uniform(10)),
-            ("UD".to_string(), uniform(4)),
-            ("UC".to_string(), uniform(4)),
-            ("UF".to_string(), uniform(2)),
-            ("UP".to_string(), uniform(5)),
-            ("UB".to_string(), uniform(3)),
+            ("URestaurant".to_string(), uniform(4)),
+            ("UPreference".to_string(), uniform(10)),
+            ("UDish".to_string(), uniform(4)),
+            ("UCarbs".to_string(), uniform(4)),
+            ("UFat".to_string(), uniform(2)),
+            ("UProtein".to_string(), uniform(5)),
+            ("UBmi".to_string(), uniform(3)),
         ],
     )
     .unwrap();
-    let g = graph(
+    let diagram = graph(
         &[
-            ("R", "D"),
-            ("R", "B"),
-            ("D", "C"),
-            ("D", "F"),
-            ("D", "P"),
-            ("C", "B"),
-            ("F", "B"),
-            ("P", "B"),
+            ("Restaurant", "Dish"),
+            ("Restaurant", "Bmi"),
+            ("Dish", "Carbs"),
+            ("Dish", "Fat"),
+            ("Dish", "Protein"),
+            ("Carbs", "Bmi"),
+            ("Fat", "Bmi"),
+            ("Protein", "Bmi"),
         ],
         &[],
     );
     let tau = Abstraction::new()
-        .cluster("DH", &["D"], |x| {
-            u8::from(x[0].parse::<i64>().unwrap() >= 4).to_string()
+        .cluster("Unhealthy", &["Dish"], |values| {
+            u8::from(values[0].parse::<i64>().unwrap() >= 4).to_string()
         })
         .unwrap()
-        .cluster("Z", &["C", "F", "P"], |x| {
-            let n: Vec<i64> = x.iter().map(|s| s.parse().unwrap()).collect();
-            u8::from(4 * n[0] + 9 * n[1] + 4 * n[2] >= 58).to_string()
+        .cluster("Calories", &["Carbs", "Fat", "Protein"], |values| {
+            let amounts: Vec<i64> = values.iter().map(|text| text.parse().unwrap()).collect();
+            u8::from(4 * amounts[0] + 9 * amounts[1] + 4 * amounts[2] >= 58).to_string()
         })
         .unwrap()
-        .cluster("BH", &["B"], |x| {
-            u8::from(x[0].parse::<i64>().unwrap() >= 25).to_string()
+        .cluster("Overweight", &["Bmi"], |values| {
+            u8::from(values[0].parse::<i64>().unwrap() >= 25).to_string()
         })
         .unwrap();
-    let gc = tau.cdag(&g).unwrap();
+    let cdag = tau.cdag(&diagram).unwrap();
 
-    // The truth, P(BH_(D=4) = 1), from the low-level model.
-    let truth = low_level(&mut low, &tau, &[Term::new(&[("D", "4")], &[("BH", "1")]).unwrap()]).unwrap();
+    // The truth, P(Overweight_(Dish=4) = 1), from the low-level model.
+    let truth = low_level(&mut low, &tau, &[Term::new(&[("Dish", "4")], &[("Overweight", "1")]).unwrap()]).unwrap();
     // 5000 sampled patrons.
     let mut rng = Rng(15);
-    let vars = ["R", "D", "C", "F", "P", "B"];
+    let vars = ["Restaurant", "Dish", "Carbs", "Fat", "Protein", "Bmi"];
     let rows: Vec<Vec<String>> = low
         .world(low.observational())
         .sample(5000, || rng.unit())
         .unwrap()
         .into_iter()
-        .map(|r| r.iter().map(|x| x.as_int().to_string()).collect())
+        .map(|row| row.iter().map(|value| value.as_int().to_string()).collect())
         .collect();
     let all = low.world(low.observational()).world().variables().to_vec();
-    let at: Vec<usize> = vars
+    let positions: Vec<usize> = vars
         .iter()
-        .map(|v| all.iter().position(|a| a == v).unwrap())
+        .map(|variable| all.iter().position(|name| name == variable).unwrap())
         .collect();
     let rows: Vec<Vec<String>> = rows
         .into_iter()
-        .map(|r| at.iter().map(|&i| r[i].clone()).collect())
+        .map(|row| positions.iter().map(|&index| row[index].clone()).collect())
         .collect();
     // The restaurant is not recorded in the study's data.
     let data = Dataset::from_records(vars, rows).unwrap();
 
-    let q = CtfQuery::parse(&gc, "P(bh_{dh})").unwrap();
-    let values = [("DH", "1"), ("BH", "1")];
-    let front_door = abstract_estimate(&g, &tau, &q, &values, &data).unwrap();
+    let query = CtfQuery::parse(&cdag, "P(overweight_{unhealthy})").unwrap();
+    let values = [("Unhealthy", "1"), ("Overweight", "1")];
+    let front_door = abstract_estimate(&diagram, &tau, &query, &values, &data).unwrap();
     let high = tau.transform(&data).unwrap();
-    let count = |f: &dyn Fn(usize) -> bool| (0..high.len()).filter(|&r| f(r)).count() as f64;
-    let naive = count(&|r| high.value("DH", r) == Some("1") && high.value("BH", r) == Some("1"))
-        / count(&|r| high.value("DH", r) == Some("1"));
-    let objective = Objective::new(q, &values).unwrap();
+    let count = |predicate: &dyn Fn(usize) -> bool| (0..high.len()).filter(|&row_index| predicate(row_index)).count() as f64;
+    let naive = count(&|row_index| high.value("Unhealthy", row_index) == Some("1") && high.value("Overweight", row_index) == Some("1"))
+        / count(&|row_index| high.value("Unhealthy", row_index) == Some("1"));
+    let objective = Objective::new(query, &values).unwrap();
     let neural = neural_abstract_id(
-        &g,
+        &diagram,
         &tau,
         &objective,
         &[Experiment::observational(data)],
@@ -389,9 +398,9 @@ fn part3() {
         },
     )
     .unwrap();
-    println!("C-DAG over DH, Z, BH: the front door (R is projected into DH <-> BH)");
+    println!("C-DAG over Unhealthy, Calories, Overweight: the front door (Restaurant is projected into Unhealthy <-> Overweight)");
     println!(
-        "P(BH_(DH=1) = 1): truth {truth:.3}; front door on τ(data) {front_door:.3}; Algorithm 52 [{:.3}, {:.3}] (τ-ID: {}); naive P(BH = 1 | DH = 1) = {naive:.3}",
+        "P(Overweight_(Unhealthy=1) = 1): truth {truth:.3}; front door on τ(data) {front_door:.3}; Algorithm 52 [{:.3}, {:.3}] (τ-ID: {}); naive P(Overweight = 1 | Unhealthy = 1) = {naive:.3}",
         neural.min, neural.max, neural.identifiable
     );
     assert!((front_door - truth).abs() < 0.03);

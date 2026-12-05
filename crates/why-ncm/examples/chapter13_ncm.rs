@@ -28,23 +28,23 @@ use why_data::ncm::{StepNcm, Unit, and, at_least, below, noise, not, or, parent}
 use why_ncm::{Experiment, Kind, NcmConfig, Objective, fit, neural_id, symbolic_then_neural};
 
 fn graph(directed: &[(&str, &str)], bidirected: &[(&str, &str)]) -> Admg {
-    let mut g = Admg::new();
-    for (a, b) in directed {
-        g.directed(a, b);
+    let mut diagram = Admg::new();
+    for (from, to) in directed {
+        diagram.directed(from, to);
     }
-    for (a, b) in bidirected {
-        g.bidirected(a, b);
+    for (from, to) in bidirected {
+        diagram.bidirected(from, to);
     }
-    g
+    diagram
 }
 
 /// A weighted table over binary `header`, rows in binary counting order.
 fn table(header: &[&str], weights: &[f64]) -> Dataset {
-    let n = header.len();
-    let rows: Vec<Vec<String>> = (0..1usize << n)
-        .map(|k| {
-            (0..n)
-                .map(|i| ((k >> (n - 1 - i)) & 1).to_string())
+    let width = header.len();
+    let rows: Vec<Vec<String>> = (0..1usize << width)
+        .map(|row| {
+            (0..width)
+                .map(|column| ((row >> (width - 1 - column)) & 1).to_string())
                 .collect()
         })
         .collect();
@@ -54,26 +54,28 @@ fn table(header: &[&str], weights: &[f64]) -> Dataset {
         .unwrap()
 }
 
-fn q(g: &Admg, s: &str) -> CtfQuery {
-    CtfQuery::parse(g, s).unwrap()
+fn query(diagram: &Admg, text: &str) -> CtfQuery {
+    CtfQuery::parse(diagram, text).unwrap()
 }
 
-fn exact(m: &StepNcm, g: &Admg, s: &str, values: &[(&str, &str)]) -> f64 {
-    m.probability(&q(g, s), values).unwrap()
+fn exact(ncm: &StepNcm, diagram: &Admg, text: &str, values: &[(&str, &str)]) -> f64 {
+    ncm.probability(&query(diagram, text), values).unwrap()
 }
 
 fn hand_built() {
     println!("1. NCMs built from step units");
-    let bow = graph(&[("D", "B")], &[("D", "B")]);
-    let (ud, ub, d) = (|| noise("Ud"), || noise("Ub"), || parent("D"));
-    let model = |confounded: bool, f_b: Unit| {
-        let scope: &[&str] = if confounded { &["D", "B"] } else { &["D"] };
+    let bow = graph(&[("Diet", "Pressure")], &[("Diet", "Pressure")]);
+    let (noise_diet, noise_pressure, parent_diet) = (|| noise("UDiet"), || noise("UPressure"), || parent("Diet"));
+    let model = |confounded: bool, pressure_unit: Unit| {
+        let scope: &[&str] = if confounded { &["Diet", "Pressure"] } else { &["Diet"] };
         StepNcm::new()
-            .noise("Ud", scope)
-            .noise("Ub", &["B"])
-            .mechanism("D", at_least(ud(), 112.0 / 256.0))
-            .mechanism("B", f_b)
+            .noise("UDiet", scope)
+            .noise("UPressure", &["Pressure"])
+            .mechanism("Diet", at_least(noise_diet(), 112.0 / 256.0))
+            .mechanism("Pressure", pressure_unit)
     };
+    // Ex. 13.5 names the variables: `Diet` (D), blood `Pressure` (B) and, from
+    // Ex. 13.10, `Sodium` intake (S).
     // Ex. 13.6: three G-constrained NCMs of the diet study, Eqs. 13.46,
     // 13.52 and 13.55. All induce Table 13.3.
     let fits = [
@@ -82,8 +84,8 @@ fn hand_built() {
             model(
                 false,
                 or([
-                    and([not(d()), at_least(ub(), 34.0 / 112.0)]),
-                    and([d(), at_least(ub(), 90.0 / 144.0)]),
+                    and([not(parent_diet()), at_least(noise_pressure(), 34.0 / 112.0)]),
+                    and([parent_diet(), at_least(noise_pressure(), 90.0 / 144.0)]),
                 ]),
             ),
             54.0 / 144.0,
@@ -93,12 +95,12 @@ fn hand_built() {
             model(
                 true,
                 or([
-                    and([d(), below(ub(), 34.0 / 112.0), below(ud(), 112.0 / 256.0)]),
-                    and([at_least(ub(), 34.0 / 112.0), below(ud(), 112.0 / 256.0)]),
+                    and([parent_diet(), below(noise_pressure(), 34.0 / 112.0), below(noise_diet(), 112.0 / 256.0)]),
+                    and([at_least(noise_pressure(), 34.0 / 112.0), below(noise_diet(), 112.0 / 256.0)]),
                     and([
-                        d(),
-                        below(ub(), 54.0 / 144.0),
-                        at_least(ud(), 112.0 / 256.0),
+                        parent_diet(),
+                        below(noise_pressure(), 54.0 / 144.0),
+                        at_least(noise_diet(), 112.0 / 256.0),
                     ]),
                 ]),
             ),
@@ -110,94 +112,94 @@ fn hand_built() {
                 true,
                 or([
                     and([
-                        not(d()),
-                        at_least(ub(), 34.0 / 112.0),
-                        below(ud(), 112.0 / 256.0),
+                        not(parent_diet()),
+                        at_least(noise_pressure(), 34.0 / 112.0),
+                        below(noise_diet(), 112.0 / 256.0),
                     ]),
                     and([
-                        d(),
-                        below(ub(), 54.0 / 144.0),
-                        at_least(ud(), 112.0 / 256.0),
+                        parent_diet(),
+                        below(noise_pressure(), 54.0 / 144.0),
+                        at_least(noise_diet(), 112.0 / 256.0),
                     ]),
                 ]),
             ),
             54.0 / 256.0,
         ),
     ];
-    for (name, m, want) in &fits {
-        let fit = exact(m, &bow, "P(d, b)", &[("D", "1"), ("B", "1")]);
-        let effect = exact(m, &bow, "P(b_d)", &[("D", "1"), ("B", "1")]);
-        println!("  Ex. 13.6 {name}: P(d, b) = {fit:.4}, P(b_d) = {effect:.4}");
+    for (name, ncm, want) in &fits {
+        let fit = exact(ncm, &bow, "P(diet, pressure)", &[("Diet", "1"), ("Pressure", "1")]);
+        let effect = exact(ncm, &bow, "P(pressure_diet)", &[("Diet", "1"), ("Pressure", "1")]);
+        println!("  Ex. 13.6 {name}: P(diet, pressure) = {fit:.4}, P(pressure_diet) = {effect:.4}");
         assert!((fit - 54.0 / 256.0).abs() < 1e-12);
         assert!((effect - want).abs() < 1e-12);
-        assert!(m.is_g_constrained(&bow).unwrap());
+        assert!(ncm.is_g_constrained(&bow).unwrap());
     }
 
-    // Ex. 13.10: sodium S mediates, and the effect becomes identifiable;
+    // Ex. 13.10: sodium mediates, and the effect becomes identifiable;
     // the NCM of Eq. 13.80 gets it right without knowing M*.
-    let (udb, us, s) = (|| noise("Udb"), || noise("Us"), || parent("S"));
-    let m = StepNcm::new()
-        .noise("Udb", &["D", "B"])
-        .noise("Us", &["S"])
-        .mechanism("D", at_least(udb(), 112.0 / 256.0))
+    let (noise_shared, noise_sodium, parent_sodium) = (|| noise("UDietPressure"), || noise("USodium"), || parent("Sodium"));
+    let ncm = StepNcm::new()
+        .noise("UDietPressure", &["Diet", "Pressure"])
+        .noise("USodium", &["Sodium"])
+        .mechanism("Diet", at_least(noise_shared(), 112.0 / 256.0))
         .mechanism(
-            "S",
+            "Sodium",
             or([
-                and([not(d()), at_least(us(), 0.25)]),
-                and([d(), at_least(us(), 0.75)]),
+                and([not(parent_diet()), at_least(noise_sodium(), 0.25)]),
+                and([parent_diet(), at_least(noise_sodium(), 0.75)]),
             ]),
         )
         .mechanism(
-            "B",
+            "Pressure",
             or([
                 and([
-                    not(s()),
-                    at_least(udb(), 52.0 / 256.0),
-                    below(udb(), 112.0 / 256.0),
+                    not(parent_sodium()),
+                    at_least(noise_shared(), 52.0 / 256.0),
+                    below(noise_shared(), 112.0 / 256.0),
                 ]),
-                and([not(s()), at_least(udb(), 220.0 / 256.0)]),
+                and([not(parent_sodium()), at_least(noise_shared(), 220.0 / 256.0)]),
                 and([
-                    s(),
-                    at_least(udb(), 28.0 / 256.0),
-                    below(udb(), 112.0 / 256.0),
+                    parent_sodium(),
+                    at_least(noise_shared(), 28.0 / 256.0),
+                    below(noise_shared(), 112.0 / 256.0),
                 ]),
-                and([s(), at_least(udb(), 148.0 / 256.0)]),
+                and([parent_sodium(), at_least(noise_shared(), 148.0 / 256.0)]),
             ]),
         );
-    let front = graph(&[("D", "S"), ("S", "B")], &[("D", "B")]);
-    let effect = exact(&m, &front, "P(b_d)", &[("D", "1"), ("B", "1")]);
-    println!("  Ex. 13.10: P(b_d) = {effect:.5} (Eq. 13.79: 15/32)");
+    let front = graph(&[("Diet", "Sodium"), ("Sodium", "Pressure")], &[("Diet", "Pressure")]);
+    let effect = exact(&ncm, &front, "P(pressure_diet)", &[("Diet", "1"), ("Pressure", "1")]);
+    println!("  Ex. 13.10: P(pressure_diet) = {effect:.5} (Eq. 13.79: 15/32)");
     assert!((effect - 0.46875).abs() < 1e-12);
 
-    // Ex. 13.16: two fits of P(V) and P(V_x) with opposite probabilities of
-    // sufficiency.
-    let (ux, uy, x) = (|| noise("Ux"), || noise("Uy"), || parent("X"));
+    // Ex. 13.16: a new `Drug` (X) and the patient's `Survival` (Y). Two fits of
+    // P(V) and P(V_x) with opposite probabilities of sufficiency.
+    let (noise_drug, noise_survival, parent_drug) = (|| noise("UDrug"), || noise("USurvival"), || parent("Drug"));
     let base = || {
         StepNcm::new()
-            .noise("Ux", &["X"])
-            .noise("Uy", &["Y"])
-            .mechanism("X", below(ux(), 0.5))
+            .noise("UDrug", &["Drug"])
+            .noise("USurvival", &["Survival"])
+            .mechanism("Drug", below(noise_drug(), 0.5))
     };
-    let m1 = base().mechanism("Y", below(uy(), 0.5));
-    let m2 = base().mechanism(
-        "Y",
+    let ncm_1 = base().mechanism("Survival", below(noise_survival(), 0.5));
+    let ncm_2 = base().mechanism(
+        "Survival",
         or([
-            and([x(), below(uy(), 0.5)]),
-            and([not(x()), at_least(uy(), 0.5)]),
+            and([parent_drug(), below(noise_survival(), 0.5)]),
+            and([not(parent_drug()), at_least(noise_survival(), 0.5)]),
         ]),
     );
-    let xy = graph(&[("X", "Y")], &[]);
-    let v = [("X", "1"), ("X'", "0"), ("Y", "1"), ("Y'", "0")];
+    let drug_graph = graph(&[("Drug", "Survival")], &[]);
+    let values = [("Drug", "1"), ("Drug'", "0"), ("Survival", "1"), ("Survival'", "0")];
     let (ps1, ps2) = (
-        exact(&m1, &xy, "P(y_x | x', y')", &v),
-        exact(&m2, &xy, "P(y_x | x', y')", &v),
+        exact(&ncm_1, &drug_graph, "P(survival_drug | drug', survival')", &values),
+        exact(&ncm_2, &drug_graph, "P(survival_drug | drug', survival')", &values),
     );
     println!("  Ex. 13.16: PS = {ps1} under M̂1, {ps2} under M̂2");
     assert_eq!((ps1, ps2), (0.0, 1.0));
 
     // Algorithm 48: rejection sampling agrees with the exact value.
-    let est = m2
-        .estimate(&q(&xy, "P(y_x | x', y')"), &v, 20_000, 1)
+    let est = ncm_2
+        .estimate(&query(&drug_graph, "P(survival_drug | drug', survival')"), &values, 20_000, 1)
         .unwrap();
     println!("  Algorithm 48 on M̂2: {est:.3}");
     assert!((est - 1.0).abs() < 1e-12);
@@ -206,75 +208,76 @@ fn hand_built() {
 fn neural() {
     println!("2. Neural identification (Algorithms 44 and 46)");
     let config = NcmConfig::default();
-    let bow = graph(&[("D", "B")], &[("D", "B")]);
-    let diet = Experiment::observational(table(&["D", "B"], &[34.0, 78.0, 90.0, 54.0]));
-    let effect = Objective::new(q(&bow, "P(b_d)"), &[("D", "1"), ("B", "1")]).unwrap();
-    let r = neural_id(&bow, &effect, std::slice::from_ref(&diet), &config).unwrap();
+    let bow = graph(&[("Diet", "Pressure")], &[("Diet", "Pressure")]);
+    let diet = Experiment::observational(table(&["Diet", "Pressure"], &[34.0, 78.0, 90.0, 54.0]));
+    let effect = Objective::new(query(&bow, "P(pressure_diet)"), &[("Diet", "1"), ("Pressure", "1")]).unwrap();
+    let result = neural_id(&bow, &effect, std::slice::from_ref(&diet), &config).unwrap();
     println!(
         "  Ex. 13.9 (bow): min {:.3}, max {:.3}: {}",
-        r.min,
-        r.max,
-        if r.identifiable { "ID" } else { "FAIL" }
+        result.min,
+        result.max,
+        if result.identifiable { "ID" } else { "FAIL" }
     );
     println!("    (any fit lies in the natural bounds [0.211, 0.648])");
-    assert!(!r.identifiable);
+    assert!(!result.identifiable);
 
-    let front = graph(&[("D", "S"), ("S", "B")], &[("D", "B")]);
+    let front = graph(&[("Diet", "Sodium"), ("Sodium", "Pressure")], &[("Diet", "Pressure")]);
     let sodium = Experiment::observational(table(
-        &["D", "S", "B"],
+        &["Diet", "Sodium", "Pressure"],
         &[13.0, 15.0, 21.0, 63.0, 81.0, 27.0, 9.0, 27.0],
     ));
-    let r = neural_id(&front, &effect, std::slice::from_ref(&sodium), &config).unwrap();
+    let result = neural_id(&front, &effect, std::slice::from_ref(&sodium), &config).unwrap();
     println!(
         "  Ex. 13.10 (front door): min {:.3}, max {:.3}, estimate {:.3} (truth 0.469)",
-        r.min,
-        r.max,
-        r.estimate.unwrap()
+        result.min,
+        result.max,
+        result.estimate.unwrap()
     );
-    assert!((r.estimate.unwrap() - 0.46875).abs() < 0.03);
+    assert!((result.estimate.unwrap() - 0.46875).abs() < 0.03);
 
-    // Ex. 13.15: the natural direct effect of race on hiring, from Table 13.5.
-    let g = graph(&[("R", "E"), ("R", "J"), ("E", "J")], &[("R", "E")]);
-    let h = ["R", "E", "J"];
+    // Ex. 13.15: the natural direct effect of `Race` (R) on getting the `Job`
+    // (J) other than through `Education` (E), from Table 13.5.
+    let diagram = graph(&[("Race", "Education"), ("Race", "Job"), ("Education", "Job")], &[("Race", "Education")]);
+    let header = ["Race", "Education", "Job"];
     let data = [
-        Experiment::observational(table(&h, &[1.0, 3.0, 3.0, 9.0, 9.0, 3.0, 1.0, 3.0])),
+        Experiment::observational(table(&header, &[1.0, 3.0, 3.0, 9.0, 9.0, 3.0, 1.0, 3.0])),
         Experiment::interventional(
-            &["R"],
-            table(&h, &[4.0, 12.0, 4.0, 12.0, 0.0, 0.0, 0.0, 0.0]),
+            &["Race"],
+            table(&header, &[4.0, 12.0, 4.0, 12.0, 0.0, 0.0, 0.0, 0.0]),
         ),
         Experiment::interventional(
-            &["R"],
-            table(&h, &[0.0, 0.0, 0.0, 0.0, 18.0, 6.0, 2.0, 6.0]),
+            &["Race"],
+            table(&header, &[0.0, 0.0, 0.0, 0.0, 18.0, 6.0, 2.0, 6.0]),
         ),
     ];
     let nde = Objective::difference(
-        q(&g, "P(j_{r, E_{r'}})"),
-        q(&g, "P(j_{r'})"),
-        &[("R", "1"), ("R'", "0"), ("J", "1")],
+        query(&diagram, "P(job_{race, Education_{race'}})"),
+        query(&diagram, "P(job_{race'})"),
+        &[("Race", "1"), ("Race'", "0"), ("Job", "1")],
     ).unwrap();
-    let r = neural_id(&g, &nde, &data, &config).unwrap();
+    let result = neural_id(&diagram, &nde, &data, &config).unwrap();
     println!(
         "  Ex. 13.15: NDE min {:.3}, max {:.3}, estimate {:.3} (Eq. 13.137: -0.25)",
-        r.min,
-        r.max,
-        r.estimate.unwrap()
+        result.min,
+        result.max,
+        result.estimate.unwrap()
     );
-    assert!((r.estimate.unwrap() + 0.25).abs() < 0.03);
+    assert!((result.estimate.unwrap() + 0.25).abs() < 0.03);
 
     // Ex. 13.16: the probability of sufficiency from P(V) and P(V_x).
-    let xy = graph(&[("X", "Y")], &[]);
-    let uniform = || table(&["X", "Y"], &[1.0; 4]);
+    let drug_graph = graph(&[("Drug", "Survival")], &[]);
+    let uniform = || table(&["Drug", "Survival"], &[1.0; 4]);
     let data = [
         Experiment::observational(uniform()),
-        Experiment::interventional(&["X"], uniform()),
+        Experiment::interventional(&["Drug"], uniform()),
     ];
-    let ps = Objective::new(
-        q(&xy, "P(y_x | x', y')"),
-        &[("X", "1"), ("X'", "0"), ("Y", "1"), ("Y'", "0")],
+    let sufficiency = Objective::new(
+        query(&drug_graph, "P(survival_drug | drug', survival')"),
+        &[("Drug", "1"), ("Drug'", "0"), ("Survival", "1"), ("Survival'", "0")],
     ).unwrap();
-    let r = neural_id(&xy, &ps, &data, &config).unwrap();
-    println!("  Ex. 13.16: PS min {:.3}, max {:.3}: FAIL", r.min, r.max);
-    assert!(!r.identifiable);
+    let result = neural_id(&drug_graph, &sufficiency, &data, &config).unwrap();
+    println!("  Ex. 13.16: PS min {:.3}, max {:.3}: FAIL", result.min, result.max);
+    assert!(!result.identifiable);
 
     println!("3. Symbolic identification, neural estimation (Algorithm 45)");
     assert!(
@@ -292,18 +295,18 @@ fn neural() {
 
 fn implicit() {
     println!("4. The implicit NCM (Algorithms 48 and 49)");
-    let g = graph(&[("X", "Y")], &[]);
+    let diagram = graph(&[("X", "Y")], &[]);
     let data = Experiment::observational(table(&["X", "Y"], &[0.48, 0.12, 0.12, 0.28]));
     let config = NcmConfig {
         kind: Kind::Implicit,
         ..NcmConfig::default()
     };
-    let model = fit(&g, &[data], &config).unwrap();
-    let p = model
-        .estimate(&q(&g, "P(y_x)"), &[("X", "1"), ("Y", "1")], 20_000, 1)
+    let model = fit(&diagram, &[data], &config).unwrap();
+    let estimate = model
+        .estimate(&query(&diagram, "P(y_x)"), &[("X", "1"), ("Y", "1")], 20_000, 1)
         .unwrap();
-    println!("  P(y_x) = {p:.3} (truth 0.7, = P(y | x) without confounding)");
-    assert!((p - 0.7).abs() < 0.05);
+    println!("  P(y_x) = {estimate:.3} (truth 0.7, = P(y | x) without confounding)");
+    assert!((estimate - 0.7).abs() < 0.05);
 }
 
 fn main() {

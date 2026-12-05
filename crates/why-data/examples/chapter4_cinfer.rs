@@ -21,15 +21,15 @@ fn main() {
 }
 
 /// Prints every tree of an identification attempt and returns the estimand.
-fn run(g: &Admg, q: &Query, inputs: &[Input]) -> Option<String> {
-    match c_infer(g, q, inputs) {
-        Ok(d) => {
-            println!("  q-tree:\n{}", indent(&d.query_tree.to_string()));
-            for (p, t) in inputs.iter().zip(&d.input_trees) {
-                println!("  d-tree for {p}:\n{}", indent(&t.to_string()));
+fn run(graph: &Admg, query: &Query, inputs: &[Input]) -> Option<String> {
+    match c_infer(graph, query, inputs) {
+        Ok(derivation) => {
+            println!("  q-tree:\n{}", indent(&derivation.query_tree.to_string()));
+            for (input, tree) in inputs.iter().zip(&derivation.input_trees) {
+                println!("  d-tree for {input}:\n{}", indent(&tree.to_string()));
             }
-            println!("  {q} = {}", d.estimand);
-            Some(d.estimand.to_string())
+            println!("  {query} = {}", derivation.estimand);
+            Some(derivation.estimand.to_string())
         }
         Err(CInferError::NotIdentifiable {
             query_tree,
@@ -37,73 +37,73 @@ fn run(g: &Admg, q: &Query, inputs: &[Input]) -> Option<String> {
             unmapped,
         }) => {
             println!("  q-tree:\n{}", indent(&query_tree.to_string()));
-            for (p, t) in inputs.iter().zip(&input_trees) {
-                println!("  d-tree for {p}:\n{}", indent(&t.to_string()));
+            for (input, tree) in inputs.iter().zip(&input_trees) {
+                println!("  d-tree for {input}:\n{}", indent(&tree.to_string()));
             }
             let names: Vec<String> = unmapped.iter().map(ToString::to_string).collect();
             println!("  FAIL: no input yields {}", names.join(", "));
             None
         }
-        Err(e) => panic!("{e}"),
+        Err(error) => panic!("{error}"),
     }
 }
 
-fn indent(s: &str) -> String {
-    s.lines()
-        .map(|l| format!("    {l}"))
+fn indent(text: &str) -> String {
+    text.lines()
+        .map(|line| format!("    {line}"))
         .collect::<Vec<_>>()
         .join("\n")
 }
 
 fn front_door() {
     println!("\n=== Front door: X -> Z -> Y, X <-> Y ===");
-    let mut g = Admg::new();
-    g.directed("X", "Z");
-    g.directed("Z", "Y");
-    g.bidirected("X", "Y");
-    let e = run(&g, &Query::new(&["X"], &["Y"]), &[Input::observational()]);
+    let mut graph = Admg::new();
+    graph.directed("X", "Z");
+    graph.directed("Z", "Y");
+    graph.bidirected("X", "Y");
+    let estimand = run(&graph, &Query::new(&["X"], &["Y"]), &[Input::observational()]);
     assert_eq!(
-        e.as_deref(),
+        estimand.as_deref(),
         Some("sum_{z} P(z | x) sum_{x'} P(x') P(y | x', z)")
     );
 }
 
 fn back_door() {
     println!("\n=== Back door: Z -> X, Z -> Y, X -> Y ===");
-    let mut g = Admg::new();
-    g.directed("Z", "X");
-    g.directed("Z", "Y");
-    g.directed("X", "Y");
-    let e = run(&g, &Query::new(&["X"], &["Y"]), &[Input::observational()]);
-    assert_eq!(e.as_deref(), Some("sum_{z} P(y | z, x) P(z)"));
+    let mut graph = Admg::new();
+    graph.directed("Z", "X");
+    graph.directed("Z", "Y");
+    graph.directed("X", "Y");
+    let estimand = run(&graph, &Query::new(&["X"], &["Y"]), &[Input::observational()]);
+    assert_eq!(estimand.as_deref(), Some("sum_{z} P(y | z, x) P(z)"));
 }
 
 fn not_identifiable() {
     println!("\n=== Not identifiable: X <-> Z, Z -> Y, X -> Y, X <-> Y ===");
-    let mut g = Admg::new();
-    g.directed("Z", "Y");
-    g.directed("X", "Y");
-    g.bidirected("X", "Z");
-    g.bidirected("X", "Y");
-    let e = run(&g, &Query::new(&["X"], &["Y"]), &[Input::observational()]);
-    assert!(e.is_none());
+    let mut graph = Admg::new();
+    graph.directed("Z", "Y");
+    graph.directed("X", "Y");
+    graph.bidirected("X", "Z");
+    graph.bidirected("X", "Y");
+    let estimand = run(&graph, &Query::new(&["X"], &["Y"]), &[Input::observational()]);
+    assert!(estimand.is_none());
     println!("  Q[Y] sits in the district {{X, Y, Z}} of an ancestral set: a hedge.");
 }
 
 fn surrogate_experiment() {
     println!("\n=== Surrogate experiment: Z -> X -> Y, X <-> Z <-> Y ===");
-    let mut g = Admg::new();
-    g.directed("Z", "X");
-    g.directed("X", "Y");
-    g.bidirected("X", "Z");
-    g.bidirected("Z", "Y");
-    let q = Query::new(&["X"], &["Y"]);
-    assert!(run(&g, &q, &[Input::observational()]).is_none());
+    let mut graph = Admg::new();
+    graph.directed("Z", "X");
+    graph.directed("X", "Y");
+    graph.bidirected("X", "Z");
+    graph.bidirected("Z", "Y");
+    let query = Query::new(&["X"], &["Y"]);
+    assert!(run(&graph, &query, &[Input::observational()]).is_none());
     println!("\n  ...and again with an experiment on Z added:");
-    let e = run(
-        &g,
-        &q,
+    let estimand = run(
+        &graph,
+        &query,
         &[Input::observational(), Input::experimental(&["Z"])],
     );
-    assert_eq!(e.as_deref(), Some("P(y | x, do(z))"));
+    assert_eq!(estimand.as_deref(), Some("P(y | x, do(z))"));
 }
