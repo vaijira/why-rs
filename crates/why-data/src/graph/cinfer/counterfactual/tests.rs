@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::*;
-use crate::graph::EdgeRef;
+use petgraph::visit::EdgeRef;
 use crate::graph::dseparation::EdgeKind;
 use crate::graph::cinfer::tests::{splitmix, unit};
 use crate::graph::cinfer::{Query, c_infer};

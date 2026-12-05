@@ -71,8 +71,7 @@
 //! variables of each equation, and [`toposort`] supplies the evaluation order.
 //! A mis-ordered model therefore evaluates correctly, and a genuinely recursive
 //! one is rejected with [`ScmError::Cyclic`]. Interventions carry the mutilated
-//! graph, which [`World::graph`] exposes for use with the graph algorithms in
-//! [`crate::graph`].
+//! graph, whose edges [`World::edges`] lists.
 //!
 //! ## Worlds are owned by the model, not linked in a cycle
 //!
@@ -115,7 +114,8 @@ use std::sync::Arc;
 use petgraph::algo::toposort;
 use rssn::symbolic::core::Expr;
 
-use crate::graph::{DiGraph, NodeIndex};
+use petgraph::graph::DiGraph;
+use petgraph::visit::EdgeRef;
 
 /// Builders for the [`Expr`] subset this module understands.
 ///
@@ -443,7 +443,6 @@ pub struct World {
     /// Maps a name as written by the caller to its name in this world.
     syn: HashMap<String, String>,
     graph: DiGraph<String, ()>,
-    node: HashMap<String, NodeIndex>,
 }
 
 impl World {
@@ -466,14 +465,24 @@ impl World {
     /// In an intervened world the edges into the intervened variables are gone,
     /// so this is the mutilated graph.
     #[must_use]
-    pub fn graph(&self) -> &DiGraph<String, ()> {
+    pub(crate) fn graph(&self) -> &DiGraph<String, ()> {
         &self.graph
     }
 
-    /// The node index of a variable in [`World::graph`].
-    #[must_use]
-    pub fn node(&self, name: &str) -> Option<NodeIndex> {
-        self.node.get(name).copied()
+    /// The edges of the causal diagram induced by the equations, as
+    /// `(cause, effect)` pairs.
+    ///
+    /// Nodes are every endogenous and exogenous variable; there is an edge from
+    /// each variable occurring free in an equation to the variable it defines.
+    /// In an intervened world the edges into the intervened variables are gone,
+    /// so these are the edges of the mutilated graph.
+    pub fn edges(&self) -> impl Iterator<Item = (&str, &str)> + '_ {
+        self.graph.edge_references().map(|e| {
+            (
+                self.graph[e.source()].as_str(),
+                self.graph[e.target()].as_str(),
+            )
+        })
     }
 
     /// Resolves a caller-facing name to the name it has in this world.
@@ -1118,7 +1127,6 @@ fn build_world(
         f: ordered,
         syn,
         graph,
-        node,
     })
 }
 
@@ -1437,17 +1445,13 @@ mod tests {
     fn intervention_severs_the_incoming_edges() {
         let m = chain();
         let base = m.world(m.observational()).world();
-        let x = base.node("x").unwrap();
-        assert_eq!(base.graph().neighbors_directed(x, crate::graph::Incoming).count(), 1);
+        assert_eq!(base.edges().filter(|&(_, to)| to == "x").count(), 1);
 
         let mut m = m;
         let w = m.intervene(&[("x", T)]).unwrap();
         let world = m.world(w).world();
-        let x = world.node("{x}_{x=1}").unwrap();
-        assert_eq!(
-            world.graph().neighbors_directed(x, crate::graph::Incoming).count(),
-            0
-        );
+        assert!(world.graph().node_weights().any(|n| n == "{x}_{x=1}"));
+        assert_eq!(world.edges().filter(|&(_, to)| to == "{x}_{x=1}").count(), 0);
         // P(y | do(x = 1)) = P(!uz & uy) = 0.25
         assert!(close(m.world(w).query(&[("y", T)], &[]).unwrap(), 0.25));
     }
@@ -1588,10 +1592,8 @@ mod tests {
 
         // The causal diagram is still recovered: se -> sp, and f_se is not a parent.
         let world = m.world(m.observational()).world();
-        let se = world.node("se").unwrap();
-        let sp = world.node("sp").unwrap();
-        assert!(world.graph().find_edge(se, sp).is_some());
-        assert!(world.node("f_se").is_none());
+        assert!(world.edges().any(|e| e == ("se", "sp")));
+        assert!(world.graph().node_weights().all(|n| n != "f_se"));
 
         let err = m
             .world(m.observational())

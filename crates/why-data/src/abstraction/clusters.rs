@@ -293,7 +293,7 @@ impl Abstraction {
     ///
     /// ```
     /// use why_data::abstraction::Abstraction;
-    /// use why_data::graph::dseparation::Admg;
+    /// use why_data::graph::dseparation::{Admg, EdgeKind};
     ///
     /// // Ex. 15.9: projecting R away leaves X <-> Y.
     /// let mut g = Admg::new();
@@ -308,7 +308,9 @@ impl Abstraction {
     ///     .unwrap();
     /// let gc = tau.cdag(&g).unwrap();
     /// assert!(gc.is_d_separated(&["X"], &["Y"], &[]).is_ok());
-    /// assert_eq!(gc.graph().edge_count(), 2); // X -> Y and X <-> Y
+    /// let mut edges: Vec<_> = gc.edges().collect();
+    /// edges.sort_by_key(|&(_, _, kind)| kind != EdgeKind::Directed);
+    /// assert_eq!(edges, [("X", "Y", EdgeKind::Directed), ("X", "Y", EdgeKind::Bidirected)]);
     /// ```
     ///
     /// # Errors

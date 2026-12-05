@@ -11,6 +11,7 @@
 mod app;
 mod bounds;
 mod css;
+mod model;
 mod model_data_section;
 mod section_header;
 mod svgedge;

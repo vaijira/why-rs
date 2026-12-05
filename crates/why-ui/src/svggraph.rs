@@ -6,9 +6,9 @@ use futures_signals::{
     signal::Mutable,
     signal_vec::{MutableVec, SignalVecExt},
 };
-use why_data::graph::dagitty::{EdgeInfo, NodeInfo};
-use why_data::graph::CausalGraph;
 use why_data::types::Point;
+
+use crate::model::{CausalGraph, NodeInfo, UiGraph};
 
 use crate::bounds::ContainerCoordinates;
 use crate::{
@@ -33,7 +33,7 @@ E -> D
 "#;
 
 pub struct SvgGraph {
-    pub(crate) graph: Mutable<CausalGraph<Arc<NodeInfo>, Arc<EdgeInfo>>>,
+    pub(crate) graph: Mutable<UiGraph>,
     pub(crate) container: Mutable<Option<ContainerCoordinates>>,
     pub(crate) vertexes: MutableVec<Arc<SvgVertex>>,
     pub(crate) edges: MutableVec<Arc<SvgEdge>>,
@@ -43,7 +43,7 @@ pub struct SvgGraph {
 }
 
 impl SvgGraph {
-    pub fn new(graph: CausalGraph<Arc<NodeInfo>, Arc<EdgeInfo>>) -> Arc<Self> {
+    pub(crate) fn new(graph: UiGraph) -> Arc<Self> {
         let vertexes = MutableVec::new();
         let g = match &graph {
             CausalGraph::Dag(g) => g,

@@ -3,12 +3,11 @@ use dominator::{clone, events, svg, with_node, Dom};
 use futures_signals::{map_ref, signal::Mutable};
 use std::sync::Arc;
 use wasm_bindgen::JsCast;
-use why_data::graph::dagitty::EdgeType;
-use why_data::graph::CausalGraph;
-use why_data::{
-    graph::{EdgeIndex, NodeIndex},
-    types::Point,
-};
+use petgraph::graph::{EdgeIndex, NodeIndex};
+use why_data::types::Point;
+use why_parser::dagitty::EdgeType;
+
+use crate::model::CausalGraph;
 
 #[derive(Clone, Debug)]
 pub struct SvgEdge {

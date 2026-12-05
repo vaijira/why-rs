@@ -133,9 +133,9 @@ cargo run -p why-parser --example notebook_graphs  # the book's file format
 ```
 
 The root is a virtual manifest, so these cover all members by default — no
-`--workspace` needed. As of the last verified run the workspace has 369 tests
-(276 in `why-data` plus 59 doctests, 10 in `why-ncm` plus 1 doctest, 21 in
-`why-parser` plus 2 doctests), all passing. The `why-ncm` tests train
+`--workspace` needed. As of the last verified run the workspace has 375 tests
+(275 in `why-data` plus 61 doctests, 10 in `why-ncm` plus 1 doctest, 22 in
+`why-parser` plus 4 doctests, 2 in `why-ui-rs`), all passing. The `why-ncm` tests train
 networks and take about 31 s. Clippy 1.100 reports one lint, `needless_range_loop` in
 `fairness/estimate.rs`, which older toolchains did not flag; the warnings this
 file used to record were fixed in f9aee15. Cargo's

@@ -4,8 +4,9 @@ use dominator::{clone, events, html, with_node, Dom, DomBuilder};
 use futures_signals::signal::{Mutable, SignalExt};
 use std::sync::Arc;
 use web_sys::HtmlInputElement;
-use why_data::graph::dagitty::{NodeInfo, VertexType};
-use why_data::graph::CausalGraph;
+use why_parser::dagitty::VertexType;
+
+use crate::model::{CausalGraph, NodeInfo};
 
 pub struct VariableSection {
     header: Arc<SectionHeader>,

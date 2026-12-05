@@ -829,7 +829,7 @@ adjusted:
         )
         .unwrap();
         assert_eq!(doc.nodes.len(), 9);
-        assert_eq!(doc.graph.graph().edge_count(), 14);
+        assert_eq!(doc.graph.edge_count(), 14);
         let sets =
             why_data::graph::backdoor::list_admissible_sets(&doc.graph, &["X"], &["Y"], &[])
                 .unwrap();

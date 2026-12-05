@@ -33,7 +33,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt;
 
-use super::{DiGraph, EdgeRef, NodeIndex};
+use petgraph::graph::{DiGraph, NodeIndex};
+use petgraph::visit::EdgeRef;
 use petgraph::Direction::{Incoming, Outgoing};
 
 /// How two variables are connected.
@@ -200,8 +201,13 @@ impl Admg {
         Self::default()
     }
 
+    /// Adds a variable. Adding one that is already present does nothing.
+    pub fn add_node(&mut self, name: &str) {
+        self.insert_node(name);
+    }
+
     /// Adds a variable, or returns the existing one.
-    pub fn add_node(&mut self, name: &str) -> NodeIndex {
+    fn insert_node(&mut self, name: &str) -> NodeIndex {
         if let Some(idx) = self.index.get(name) {
             return *idx;
         }
@@ -212,8 +218,8 @@ impl Admg {
 
     /// Adds an edge, creating either endpoint if it is new.
     pub fn add_edge(&mut self, from: &str, to: &str, kind: EdgeKind) {
-        let a = self.add_node(from);
-        let b = self.add_node(to);
+        let a = self.insert_node(from);
+        let b = self.insert_node(to);
         self.graph.add_edge(a, b, kind);
     }
 
@@ -229,14 +235,62 @@ impl Admg {
 
     /// The underlying graph.
     #[must_use]
-    pub fn graph(&self) -> &DiGraph<String, EdgeKind> {
+    pub(crate) fn graph(&self) -> &DiGraph<String, EdgeKind> {
         &self.graph
     }
 
     /// The index of a variable.
     #[must_use]
-    pub fn node(&self, name: &str) -> Option<NodeIndex> {
+    pub(crate) fn node(&self, name: &str) -> Option<NodeIndex> {
         self.index.get(name).copied()
+    }
+
+    /// Whether `name` is a variable of the graph.
+    ///
+    /// ```
+    /// use why_data::graph::dseparation::Admg;
+    ///
+    /// let mut g = Admg::new();
+    /// g.directed("X", "Y");
+    /// assert!(g.contains("X"));
+    /// assert!(!g.contains("Z"));
+    /// ```
+    #[must_use]
+    pub fn contains(&self, name: &str) -> bool {
+        self.index.contains_key(name)
+    }
+
+    /// The edges as `(from, to, kind)`, in insertion order.
+    ///
+    /// A bidirected edge appears once, with its endpoints in the order it was
+    /// added.
+    ///
+    /// ```
+    /// use why_data::graph::dseparation::{Admg, EdgeKind};
+    ///
+    /// let mut g = Admg::new();
+    /// g.directed("X", "Y");
+    /// g.bidirected("X", "Y");
+    /// let edges: Vec<_> = g.edges().collect();
+    /// assert_eq!(
+    ///     edges,
+    ///     [("X", "Y", EdgeKind::Directed), ("X", "Y", EdgeKind::Bidirected)]
+    /// );
+    /// ```
+    pub fn edges(&self) -> impl Iterator<Item = (&str, &str, EdgeKind)> + '_ {
+        self.graph.edge_references().map(|e| {
+            (
+                self.graph[e.source()].as_str(),
+                self.graph[e.target()].as_str(),
+                *e.weight(),
+            )
+        })
+    }
+
+    /// The number of edges, directed and bidirected.
+    #[must_use]
+    pub fn edge_count(&self) -> usize {
+        self.graph.edge_count()
     }
 
     /// The variables, in insertion order.

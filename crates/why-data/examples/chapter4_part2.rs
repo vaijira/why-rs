@@ -16,21 +16,19 @@
 //! cargo run -p why-data --example chapter4_part2
 //! ```
 
-use why_data::graph::EdgeRef;
 use why_data::graph::docalculus::{self, Applicability};
 use why_data::graph::dseparation::{Admg, EdgeKind};
 use why_data::graph::identification::{IdError, identify, identify_conditional};
 
 fn edges(g: &Admg) -> String {
-    let graph = g.graph();
-    let mut out: Vec<String> = graph
-        .edge_references()
-        .map(|e| {
-            let arrow = match e.weight() {
+    let mut out: Vec<String> = g
+        .edges()
+        .map(|(from, to, kind)| {
+            let arrow = match kind {
                 EdgeKind::Directed => "->",
                 EdgeKind::Bidirected => "--",
             };
-            format!("{} {arrow} {}", graph[e.source()], graph[e.target()])
+            format!("{from} {arrow} {to}")
         })
         .collect();
     out.sort();

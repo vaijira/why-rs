@@ -1,333 +1,417 @@
-#![allow(missing_docs)]
+//! The [dagitty](https://www.dagitty.net/) graph format.
+//!
+//! [`parse`] reads a dagitty document into a [`Dagitty`]: the graph kind, the
+//! node statements and the edges, as plain data. It builds no graph, so the
+//! caller picks the representation it needs.
+//!
+//! ```
+//! use why_parser::dagitty::{self, EdgeType, GraphKind, VertexType};
+//!
+//! # fn main() -> Result<(), dagitty::ParseError> {
+//! let doc = dagitty::parse(
+//!     r#"dag {
+//!         X [exposure, pos="0,0"]
+//!         Y [outcome]
+//!         X -> Y
+//!     }"#,
+//! )?;
+//! assert_eq!(doc.kind, GraphKind::Dag);
+//! assert_eq!(doc.nodes[0].vertex_type, VertexType::Exposure);
+//! assert_eq!(doc.nodes[1].position, None);
+//! assert_eq!(doc.edges[0].edge_type, EdgeType::Directed);
+//! assert_eq!((doc.edges[0].from.as_str(), doc.edges[0].to.as_str()), ("X", "Y"));
+//! # Ok(())
+//! # }
+//! ```
 
-use std::{collections::HashMap, marker::PhantomData, sync::Arc};
+use std::fmt;
+use std::str::FromStr;
 
-use pest::{error::Error, iterators::Pair, Parser};
-use pest_derive::Parser;
-use why_data::{
-    graph::{
-        dagitty::{EdgeInfo, EdgeType, NodeInfo, VertexType},
-        CausalGraph, Graph, NodeIndex, UnGraph,
-    },
-    types::Point,
-};
+use pest::Parser;
+use pest::error::{Error as PestError, ErrorVariant, LineColLocation};
+use pest::iterators::Pair;
+use why_data::types::Point;
 
-// Parser
-#[derive(Debug, Parser)]
-#[grammar = "dagitty/dagitty.pest"]
-pub struct DagittyParser;
+use grammar::{DagittyGrammar, Rule};
 
-impl DagittyParser {
-    fn parse_attr_value_position(pos: &str) -> (f64, f64) {
-        let pos = pos.replace('"', "");
-        let (x, y) = pos[..].split_at(pos.find(',').unwrap_or(0));
-        (
-            x.parse::<f64>().unwrap_or(0.0),
-            y[1..].parse::<f64>().unwrap_or(0.0),
-        )
-    }
-
-    fn parse_edge_rhs(
-        pair: Pair<'_, Rule>,
-        mut builder: CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>,
-        left_node_id: &str,
-        pos: Option<(f64, f64)>,
-    ) -> Result<CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>, Error<Rule>> {
-        debug_assert!(
-            Rule::edge_rhs == pair.as_rule(),
-            "Input must be an edge_rhs rule"
-        );
-        let mut inners = pair.into_inner();
-        let edgeop = inners.next().unwrap().as_str();
-        let node_id = inners
-            .next()
-            .map(|p| {
-                let mut inners = p.into_inner();
-                inners.next().unwrap().as_str()
-            })
-            .unwrap();
-
-        match edgeop {
-            "@->" | "->" => {
-                let edge = Arc::new(EdgeInfo::new(
-                    "",
-                    pos.map(|p| Point::new(p.0, p.1)),
-                    EdgeType::Directed,
-                ));
-                builder = builder.add_edge(left_node_id, node_id, edge);
-            }
-            "<-@" | "<-" => {
-                let edge = Arc::new(EdgeInfo::new(
-                    "",
-                    pos.map(|p| Point::new(p.0, p.1)),
-                    EdgeType::Directed,
-                ));
-                builder = builder.add_edge(node_id, left_node_id, edge);
-            }
-            "--@" | "--" | "<->" | "@-@" | "@--" => {
-                let edge = Arc::new(EdgeInfo::new(
-                    "",
-                    pos.map(|p| Point::new(p.0, p.1)),
-                    EdgeType::Undirected,
-                ));
-                builder = builder.add_edge(left_node_id, node_id, edge);
-            }
-            _ => unreachable!(),
-        }
-
-        if inners.peek().is_some() {
-            builder = Self::parse_edge_rhs(inners.next().unwrap(), builder, node_id, pos)?;
-        }
-
-        Ok(builder)
-    }
-
-    fn parse_edge(
-        pair: Pair<'_, Rule>,
-        mut builder: CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>,
-    ) -> Result<CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>, Error<Rule>> {
-        let mut pos = None;
-        let mut inners = pair.into_inner();
-        let node_id = inners
-            .next()
-            .map(|p| {
-                let mut inners = p.into_inner();
-                inners.next().unwrap().as_str()
-            })
-            .unwrap();
-        let edge_rhs = inners.next().unwrap();
-        let attrs = inners.next().map(|p| AttrList::parse(p).unwrap());
-        if let Some(attrs) = attrs {
-            for alist in attrs.elems {
-                for attr in alist.elems {
-                    if let ("pos", position) = attr {
-                        pos = Some(Self::parse_attr_value_position(position));
-                    }
-                }
-            }
-        }
-
-        builder = Self::parse_edge_rhs(edge_rhs, builder, node_id, pos)?;
-        Ok(builder)
-    }
-
-    fn parse_node(
-        pair: Pair<'_, Rule>,
-        mut builder: CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>,
-    ) -> Result<CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>, Error<Rule>> {
-        let mut vertex_type = VertexType::None;
-        let mut pos = (0.0, 0.0);
-        let mut inners = pair.into_inner();
-        let node_id = inners
-            .next()
-            .map(|p| {
-                let mut inners = p.into_inner();
-                inners.next().unwrap().as_str()
-            })
-            .unwrap();
-        let attrs = inners.next().map(|p| AttrList::parse(p).unwrap());
-        if let Some(attrs) = attrs {
-            for alist in attrs.elems {
-                for attr in alist.elems {
-                    match attr {
-                        ("adjusted", _) | ("a", _) => vertex_type = VertexType::Adjusted,
-                        ("source", _) | ("exposure", _) | ("e", _) => {
-                            vertex_type = VertexType::Exposure
-                        }
-                        ("outcome", _) | ("target", _) | ("o", _) => {
-                            vertex_type = VertexType::Outcome
-                        }
-                        ("selected", _) | ("s", _) => vertex_type = VertexType::Selected,
-                        ("latent", _) | ("l", _) | ("unobserved", _) | ("u", _) => {
-                            vertex_type = VertexType::Unobserved
-                        }
-                        ("pos", position) => {
-                            pos = Self::parse_attr_value_position(position);
-                        }
-                        (_, _) => (),
-                    }
-                }
-            }
-        }
-        let node_info = Arc::new(NodeInfo::new(node_id, pos.0, pos.1, vertex_type));
-        builder = builder.add_node(node_info, node_id);
-
-        Ok(builder)
-    }
-
-    fn parse_stmt(
-        pair: Pair<'_, Rule>,
-        mut builder: CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>,
-    ) -> Result<CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>, Error<Rule>> {
-        let inner = pair.into_inner().next().unwrap();
-        builder = match inner.as_rule() {
-            Rule::node_stmt => Self::parse_node(inner, builder)?,
-            Rule::edge_stmt => Self::parse_edge(inner, builder)?,
-            Rule::global_option => todo!(),
-            _ => unreachable!(),
-        };
-
-        Ok(builder)
-    }
-    fn parse_stmts(
-        pair: Pair<'_, Rule>,
-        mut builder: CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>,
-    ) -> Result<CausalGraphBuilder<Arc<NodeInfo>, Arc<EdgeInfo>>, Error<Rule>> {
-        debug_assert!(
-            Rule::stmt_list == pair.as_rule(),
-            "Input must be a stmt_list rule"
-        );
-        let mut inner = pair.into_inner();
-        match inner.next() {
-            None => {}
-            Some(stmt) => {
-                let tail = inner.next().unwrap();
-                builder = Self::parse_stmt(stmt, builder)?;
-                builder = Self::parse_stmts(tail, builder)?;
-            }
-        }
-
-        Ok(builder)
-    }
-
-    /// Parse dagitty format to create a casual graph.
-    pub fn parse_str(
-        content: &str,
-    ) -> Result<CausalGraph<Arc<NodeInfo>, Arc<EdgeInfo>>, Error<Rule>> {
-        let mut builder = CausalGraphBuilder::<Arc<NodeInfo>, Arc<EdgeInfo>>::new();
-        let mut parser = DagittyParser::parse(Rule::dagitty_graph, content)?;
-        let mut dagitty_g = parser.next().unwrap().into_inner();
-        let mut _strict = false;
-        let mut pair = dagitty_g.next().unwrap();
-        if let Rule::STRICT = pair.as_rule() {
-            _strict = true;
-            pair = dagitty_g.next().unwrap();
-        }
-
-        builder = match pair.as_str() {
-            "digraph" | "dag" => builder.dag(),
-            "graph" | "mag" | "pdag" | "pag" => builder.graph(),
-            &_ => unreachable!("Unknown graph string"),
-        };
-
-        builder = Self::parse_stmts(dagitty_g.next().unwrap(), builder)?;
-
-        Ok(builder.build())
-    }
+/// The generated parser. Private, so neither it nor its `Rule` enum is part
+/// of the public API.
+mod grammar {
+    #[derive(pest_derive::Parser)]
+    #[grammar = "dagitty/dagitty.pest"]
+    pub(super) struct DagittyGrammar;
 }
 
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
-struct AttrList<'a, A = (&'a str, &'a str)> {
-    /// The list of `AList`s.
-    pub(crate) elems: Vec<AList<'a, A>>,
+/// The role dagitty gives a vertex.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum VertexType {
+    /// Default vertex type
+    None,
+    /// Adjusted vertex,
+    Adjusted,
+    /// Exposure vertex
+    Exposure,
+    /// Outcome vertex
+    Outcome,
+    /// Selected vertex
+    Selected,
+    /// Unobserved vertex
+    Unobserved,
 }
 
-impl<'a> AttrList<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        debug_assert!(
-            Rule::attr_list == p.as_rule(),
-            "Input must be an attr_list rule"
-        );
-        let mut v: Vec<AList<'a>> = Vec::new();
-        let mut inners = p.into_inner();
-        let alist = AList::parse(inners.next().unwrap()).unwrap();
-        let mut tail = inners
-            .next()
-            .map(|p| {
-                AttrList::parse(p)
-                    .map(|alist| alist.elems)
-                    .unwrap_or_default()
-            })
-            .unwrap_or_default();
-        v.push(alist);
-        v.append(&mut tail);
-
-        Ok(AttrList { elems: v })
-    }
-}
-
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
-struct AList<'a, A = (&'a str, &'a str)> {
-    /// The attributes in the list.
-    pub(crate) elems: Vec<A>,
-    _p: PhantomData<&'a ()>,
-}
-
-impl<'a> AList<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        debug_assert!(Rule::a_list == p.as_rule(), "Input must be an a_list rule");
-        let mut v = Vec::new();
-        let mut inners = p.into_inner();
-        let pair = inners.next().unwrap();
-
-        let (id1, id2) = if Rule::id_eq == pair.as_rule() {
-            let mut ideq_pair = pair.into_inner();
-            let id1 = ideq_pair.next().unwrap().as_str();
-            let id2 = ideq_pair.next().unwrap().as_str();
-            (id1, id2)
-        } else {
-            (pair.as_str(), "")
-        };
-        let mut tail = inners
-            .next()
-            .map(|p| AList::parse(p).map(|alist| alist.elems).unwrap_or_default())
-            .unwrap_or_default();
-        v.push((id1, id2));
-        v.append(&mut tail);
-
-        Ok(AList {
-            elems: v,
-            _p: PhantomData,
+impl fmt::Display for VertexType {
+    /// Writes the attribute dagitty uses for this type; nothing for
+    /// [`VertexType::None`].
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            VertexType::None => "",
+            VertexType::Adjusted => "adjusted",
+            VertexType::Exposure => "exposure",
+            VertexType::Outcome => "outcome",
+            VertexType::Selected => "selected",
+            VertexType::Unobserved => "unobserved",
         })
     }
 }
 
-struct CausalGraphBuilder<N, E> {
-    graph: Option<CausalGraph<N, E>>,
-    node_map: HashMap<String, NodeIndex>,
+/// The kind of an edge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EdgeType {
+    /// Directed
+    Directed,
+    /// Bidirected
+    _Bidirected,
+    /// Undirected
+    Undirected,
 }
 
-impl<N, E> CausalGraphBuilder<N, E> {
-    fn new() -> CausalGraphBuilder<N, E> {
+/// The graph keyword that opens a dagitty document.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum GraphKind {
+    /// `dag`
+    Dag,
+    /// `digraph`
+    Digraph,
+    /// `graph`
+    Graph,
+    /// `mag`
+    Mag,
+    /// `pdag`
+    Pdag,
+    /// `pag`
+    Pag,
+}
+
+impl GraphKind {
+    /// Whether the graph is a directed one (`dag` or `digraph`).
+    #[must_use]
+    pub fn is_directed(self) -> bool {
+        matches!(self, Self::Dag | Self::Digraph)
+    }
+}
+
+/// A node statement.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Node {
+    /// The identifier, as written (quotes included, if any).
+    pub id: String,
+    /// The role given by the node's attributes.
+    pub vertex_type: VertexType,
+    /// The `pos` attribute, if present.
+    pub position: Option<Point<f64>>,
+}
+
+/// An edge. A chain such as `A -> B -> C` gives one edge per arrow.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Edge {
+    /// The tail. For `<-` the operands are swapped, so this is always the
+    /// cause of a directed edge.
+    pub from: String,
+    /// The head.
+    pub to: String,
+    /// The kind of edge.
+    pub edge_type: EdgeType,
+    /// The `pos` attribute of the edge statement, if present. Every edge of a
+    /// chain shares it.
+    pub position: Option<Point<f64>>,
+}
+
+/// A parsed dagitty document.
+///
+/// Edges may name variables that have no node statement; dagitty declares
+/// those implicitly, and the caller decides what to do with them.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Dagitty {
+    /// Whether the document starts with `strict`.
+    pub strict: bool,
+    /// The graph keyword.
+    pub kind: GraphKind,
+    /// The optional name after the keyword, as written.
+    pub name: Option<String>,
+    /// The node statements, in document order.
+    pub nodes: Vec<Node>,
+    /// The edges, in document order.
+    pub edges: Vec<Edge>,
+    /// Global `key = value` statements, as written.
+    pub options: Vec<(String, String)>,
+}
+
+impl FromStr for Dagitty {
+    type Err = ParseError;
+
+    /// Same as [`parse`].
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        parse(s)
+    }
+}
+
+/// A dagitty document that could not be parsed.
+///
+/// Its [`Display`](fmt::Display) output points at the offending text.
+#[derive(Debug)]
+pub struct ParseError {
+    inner: Box<PestError<Rule>>,
+}
+
+impl ParseError {
+    fn new(inner: PestError<Rule>) -> Self {
         Self {
-            graph: None,
-            node_map: HashMap::new(),
+            inner: Box::new(inner),
         }
     }
 
-    fn dag(mut self) -> CausalGraphBuilder<N, E> {
-        let g = Graph::<N, E>::new();
-        self.graph = Some(CausalGraph::Dag(g));
-        self
+    fn at(pair: &Pair<'_, Rule>, message: String) -> Self {
+        Self::new(PestError::new_from_span(
+            ErrorVariant::CustomError { message },
+            pair.as_span(),
+        ))
     }
 
-    fn graph(mut self) -> CausalGraphBuilder<N, E> {
-        let g = UnGraph::<N, E>::new_undirected();
-        self.graph = Some(CausalGraph::Ungraph(g));
-        self
-    }
-
-    fn add_node(mut self, n: N, id: &str) -> CausalGraphBuilder<N, E> {
-        if let Some(g) = self.graph.as_mut() {
-            self.node_map.insert(id.into(), g.add_node(n));
+    /// The 1-based line and column where the problem starts.
+    #[must_use]
+    pub fn line_col(&self) -> (usize, usize) {
+        match self.inner.line_col {
+            LineColLocation::Pos(p) | LineColLocation::Span(p, _) => p,
         }
-        self
     }
+}
 
-    fn add_edge(mut self, left_node: &str, right_node: &str, edge: E) -> CausalGraphBuilder<N, E> {
-        let left_id = self.node_map.get(left_node).copied();
-        let right_id = self.node_map.get(right_node).copied();
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.inner.fmt(f)
+    }
+}
 
-        if let (Some(g), Some(left_id), Some(right_id)) = (self.graph.as_mut(), left_id, right_id) {
-            g.add_edge(left_id, right_id, edge);
+impl std::error::Error for ParseError {}
+
+/// Parses a dagitty document.
+///
+/// # Errors
+///
+/// Returns a [`ParseError`] if `input` does not follow the dagitty grammar or
+/// a `pos` attribute is not of the form `"x,y"` with numeric `x` and `y`.
+///
+/// # Example
+///
+/// ```
+/// use why_parser::dagitty;
+///
+/// # fn main() -> Result<(), dagitty::ParseError> {
+/// let doc = dagitty::parse("graph { A -- B; B -- C }")?;
+/// assert!(!doc.kind.is_directed());
+/// assert_eq!(doc.edges.len(), 2);
+/// assert!(doc.nodes.is_empty());
+///
+/// assert!(dagitty::parse(r#"dag { A [pos="1"] }"#).is_err());
+/// # Ok(())
+/// # }
+/// ```
+pub fn parse(input: &str) -> Result<Dagitty, ParseError> {
+    let graph = DagittyGrammar::parse(Rule::dagitty_graph, input)
+        .map_err(ParseError::new)?
+        .next()
+        .expect("a successful parse yields the dagitty_graph pair");
+
+    let mut doc = Dagitty {
+        strict: false,
+        kind: GraphKind::Dag,
+        name: None,
+        nodes: Vec::new(),
+        edges: Vec::new(),
+        options: Vec::new(),
+    };
+    for pair in graph.into_inner() {
+        match pair.as_rule() {
+            Rule::STRICT => doc.strict = true,
+            Rule::GRAPHTYPE => doc.kind = graph_kind(pair.as_str()),
+            Rule::IDENTIFIER => doc.name = Some(pair.as_str().to_string()),
+            Rule::stmt_list => parse_stmts(pair, &mut doc)?,
+            rule => unreachable!("dagitty_graph has no {rule:?} child"),
         }
+    }
+    Ok(doc)
+}
 
-        self
+/// The grammar matches the keyword case-insensitively.
+fn graph_kind(keyword: &str) -> GraphKind {
+    match keyword.to_ascii_lowercase().as_str() {
+        "dag" => GraphKind::Dag,
+        "digraph" => GraphKind::Digraph,
+        "graph" => GraphKind::Graph,
+        "mag" => GraphKind::Mag,
+        "pdag" => GraphKind::Pdag,
+        "pag" => GraphKind::Pag,
+        other => unreachable!("GRAPHTYPE matched {other}"),
+    }
+}
+
+/// `stmt_list` nests as `stmt ~ ";"? ~ stmt_list`; walk it iteratively.
+fn parse_stmts(mut list: Pair<'_, Rule>, doc: &mut Dagitty) -> Result<(), ParseError> {
+    loop {
+        let mut inner = list.into_inner();
+        let Some(stmt) = inner.next() else {
+            return Ok(());
+        };
+        let stmt = stmt
+            .into_inner()
+            .next()
+            .expect("stmt has exactly one child");
+        match stmt.as_rule() {
+            Rule::node_stmt => doc.nodes.push(parse_node(stmt)?),
+            Rule::edge_stmt => parse_edges(stmt, &mut doc.edges)?,
+            Rule::global_option => {
+                let (key, value) = id_eq(
+                    stmt.into_inner()
+                        .next()
+                        .expect("global_option wraps an id_eq"),
+                );
+                doc.options.push((key.to_string(), value.to_string()));
+            }
+            rule => unreachable!("stmt has no {rule:?} child"),
+        }
+        list = inner.next().expect("a stmt is followed by a stmt_list");
+    }
+}
+
+/// The two identifiers of an `id_eq`.
+fn id_eq(pair: Pair<'_, Rule>) -> (&str, &str) {
+    let mut inner = pair.into_inner();
+    let key = inner.next().expect("id_eq has a key").as_str();
+    let value = inner.next().expect("id_eq has a value").as_str();
+    (key, value)
+}
+
+/// The identifier inside a `node_id`.
+fn node_id(pair: Pair<'_, Rule>) -> &str {
+    pair.into_inner()
+        .next()
+        .expect("node_id wraps an IDENTIFIER")
+        .as_str()
+}
+
+/// Flattens the nested `attr_list`/`a_list` pairs into `(key, value)`, with
+/// no value for a bare flag such as `exposure`.
+fn attributes(pair: Pair<'_, Rule>) -> Vec<(&str, Option<Pair<'_, Rule>>)> {
+    let mut out = Vec::new();
+    let mut stack = vec![pair];
+    while let Some(p) = stack.pop() {
+        match p.as_rule() {
+            Rule::attr_list | Rule::a_list => {
+                let children: Vec<_> = p.into_inner().collect();
+                stack.extend(children.into_iter().rev());
+            }
+            Rule::id_eq => {
+                let mut inner = p.into_inner();
+                let key = inner.next().expect("id_eq has a key").as_str();
+                out.push((key, inner.next()));
+            }
+            Rule::IDENTIFIER => out.push((p.as_str(), None)),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Parses a `pos` value, `"x,y"`.
+fn position(value: Option<Pair<'_, Rule>>, attr: &Pair<'_, Rule>) -> Result<Point<f64>, ParseError> {
+    let Some(value) = value else {
+        return Err(ParseError::at(attr, "`pos` needs a value \"x,y\"".into()));
+    };
+    let text = value.as_str().trim_matches('"');
+    text.split_once(',')
+        .and_then(|(x, y)| Some(Point::new(x.trim().parse().ok()?, y.trim().parse().ok()?)))
+        .ok_or_else(|| {
+            ParseError::at(
+                &value,
+                format!("`pos` must be \"x,y\" with numeric coordinates, not {text:?}"),
+            )
+        })
+}
+
+fn parse_node(stmt: Pair<'_, Rule>) -> Result<Node, ParseError> {
+    let mut inner = stmt.into_inner();
+    let id = node_id(inner.next().expect("node_stmt starts with a node_id"));
+    let mut vertex_type = VertexType::None;
+    let mut pos = None;
+    if let Some(attrs) = inner.next() {
+        let whole = attrs.clone();
+        for (key, value) in attributes(attrs) {
+            match key {
+                "adjusted" | "a" => vertex_type = VertexType::Adjusted,
+                "source" | "exposure" | "e" => vertex_type = VertexType::Exposure,
+                "outcome" | "target" | "o" => vertex_type = VertexType::Outcome,
+                "selected" | "s" => vertex_type = VertexType::Selected,
+                "latent" | "l" | "unobserved" | "u" => vertex_type = VertexType::Unobserved,
+                "pos" => pos = Some(position(value, &whole)?),
+                _ => {}
+            }
+        }
+    }
+    Ok(Node {
+        id: id.to_string(),
+        vertex_type,
+        position: pos,
+    })
+}
+
+fn parse_edges(stmt: Pair<'_, Rule>, edges: &mut Vec<Edge>) -> Result<(), ParseError> {
+    let mut inner = stmt.into_inner();
+    let mut left = node_id(inner.next().expect("edge_stmt starts with a node_id"));
+    let mut rhs = Some(inner.next().expect("edge_stmt has an edge_rhs"));
+    let mut pos = None;
+    if let Some(attrs) = inner.next() {
+        let whole = attrs.clone();
+        for (key, value) in attributes(attrs) {
+            if key == "pos" {
+                pos = Some(position(value, &whole)?);
+            }
+        }
     }
 
-    fn build(self) -> CausalGraph<N, E> {
-        self.graph.unwrap()
+    while let Some(r) = rhs {
+        let mut parts = r.into_inner();
+        let op = parts.next().expect("edge_rhs starts with an edgeop").as_str();
+        let right = node_id(parts.next().expect("edgeop is followed by a node_id"));
+        let (from, to, edge_type) = match op {
+            "@->" | "->" => (left, right, EdgeType::Directed),
+            "<-@" | "<-" => (right, left, EdgeType::Directed),
+            "--@" | "--" | "<->" | "@-@" | "@--" => (left, right, EdgeType::Undirected),
+            other => unreachable!("edgeop matched {other}"),
+        };
+        edges.push(Edge {
+            from: from.to_string(),
+            to: to.to_string(),
+            edge_type,
+            position: pos,
+        });
+        left = right;
+        rhs = parts.next();
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -349,61 +433,79 @@ E -> D
 
     #[test]
     fn test_parsing_default_graph() {
-        let graph = DagittyParser::parse_str(BASE_DAG_STR).unwrap();
-        if let CausalGraph::Dag(g) = graph {
-            assert_eq!(5, g.node_count());
-        } else {
-            panic!("It should returned a valid Dag");
-        }
+        let doc = parse(BASE_DAG_STR).unwrap();
+        assert_eq!(doc.kind, GraphKind::Dag);
+        assert!(!doc.strict);
+        assert_eq!(doc.name, None);
+        assert_eq!(5, doc.nodes.len());
+        assert_eq!(5, doc.edges.len());
+        assert_eq!(doc.nodes[0].vertex_type, VertexType::Selected);
+        assert_eq!(doc.nodes[0].position, Some(Point::new(-2.2, -1.52)));
+        assert_eq!(doc.nodes[1].vertex_type, VertexType::None);
+        assert_eq!(doc.edges[0].position, None);
+        assert_eq!(doc.edges[1].position, Some(Point::new(-0.791, -1.045)));
     }
 
     #[test]
-    fn test_pest_parser() {
-        let mut parser = DagittyParser::parse(Rule::dagitty_graph, BASE_DAG_STR).unwrap();
-        let mut dagitty_g = parser.next().unwrap().into_inner();
-        let mut strict = false;
-        let mut name = None;
-        let mut pair = dagitty_g.next().unwrap();
-        if let Rule::STRICT = pair.as_rule() {
-            strict = true;
-            pair = dagitty_g.next().unwrap();
-        }
-        assert!(!strict);
-        assert_eq!(Rule::GRAPHTYPE, pair.as_rule());
-        assert_eq!("dag", pair.as_str());
-        if let Rule::IDENTIFIER = pair.as_rule() {
-            name = Some(pair.as_str());
-        }
-        assert_eq!(None, name);
-    }
-
-    #[test]
-    fn test_parse_a_list() {
+    fn test_attributes() {
         let mut pairs =
-            DagittyParser::parse(Rule::a_list, r#"selected,pos="-2.200,-1.520""#).unwrap();
-        let alist = AList::parse(pairs.next().unwrap()).unwrap();
-
+            DagittyGrammar::parse(Rule::attr_list, r#"[selected,pos="-2.200,-1.520"][o]"#).unwrap();
+        let attrs: Vec<(&str, Option<&str>)> = attributes(pairs.next().unwrap())
+            .into_iter()
+            .map(|(k, v)| (k, v.map(|p| p.as_str())))
+            .collect();
         assert_eq!(
-            [("selected", ""), ("pos", "\"-2.200,-1.520\"")],
-            &alist.elems[..]
+            attrs,
+            [
+                ("selected", None),
+                ("pos", Some("\"-2.200,-1.520\"")),
+                ("o", None)
+            ]
         );
     }
 
     #[test]
-    fn test_parse_attr_list() {
-        let mut pairs =
-            DagittyParser::parse(Rule::attr_list, r#"[selected,pos="-2.200,-1.520"]"#).unwrap();
-        let attr_list = AttrList::parse(pairs.next().unwrap()).unwrap();
-
+    fn test_edge_chains_and_reversed_arrows() {
+        let doc = parse(r#"dag { A -> B <- C -- D [pos="1,2"] }"#).unwrap();
+        let edges: Vec<_> = doc
+            .edges
+            .iter()
+            .map(|e| (e.from.as_str(), e.to.as_str(), e.edge_type, e.position))
+            .collect();
+        let p = Some(Point::new(1.0, 2.0));
         assert_eq!(
-            [("selected", ""), ("pos", "\"-2.200,-1.520\"")],
-            &(attr_list.elems[0]).elems[..]
+            edges,
+            [
+                ("A", "B", EdgeType::Directed, p),
+                ("C", "B", EdgeType::Directed, p),
+                ("C", "D", EdgeType::Undirected, p),
+            ]
         );
     }
 
     #[test]
-    fn test_parse_attr_value_position() {
-        let pos = DagittyParser::parse_attr_value_position(r#"-2.200,-1.520"#);
-        assert_eq!((-2.200, -1.520), pos);
+    fn test_keyword_case_name_and_options() {
+        let doc = parse(r#"STRICT DAG g { bb="0,0,1,1" A }"#).unwrap();
+        assert!(doc.strict);
+        assert_eq!(doc.kind, GraphKind::Dag);
+        assert_eq!(doc.name.as_deref(), Some("g"));
+        assert_eq!(doc.options, [("bb".to_string(), "\"0,0,1,1\"".to_string())]);
+        assert_eq!(doc.nodes.len(), 1);
+    }
+
+    #[test]
+    fn test_malformed_positions_are_errors() {
+        for bad in [r#"dag { A [pos="3"] }"#, r#"dag { A [pos="x,1"] }"#, r#"dag { A -> B [pos="é"] }"#] {
+            let err = parse(bad).unwrap_err();
+            assert_eq!(err.line_col().0, 1, "{bad}");
+            assert!(err.to_string().contains("pos"), "{err}");
+        }
+    }
+
+    #[test]
+    fn test_syntax_error_location() {
+        let err = parse("dag {\n A [pos=] }").unwrap_err();
+        assert_eq!(err.line_col().0, 2);
+        assert!("dag { A }".parse::<Dagitty>().is_ok());
     }
 }

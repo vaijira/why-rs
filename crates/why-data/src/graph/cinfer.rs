@@ -52,7 +52,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
-use super::EdgeRef;
+use petgraph::visit::EdgeRef;
 use super::dseparation::{Admg, DSepError};
 use super::identification::{Dist, Formula};
 

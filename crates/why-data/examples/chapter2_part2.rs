@@ -18,7 +18,6 @@
 //! cargo run -p why-data --example chapter2_part2
 //! ```
 
-use why_data::graph::EdgeRef;
 use why_data::graph::dseparation::Admg;
 use why_data::scm::{Dist, Model, Value, WorldRef, expr};
 
@@ -41,10 +40,10 @@ fn show(label: &str, got: f64, expected: f64) {
 /// an edge `V_j -> V_i` whenever `V_j` is an argument of `f_i`. `scm` builds
 /// this from the free variables of each equation, so it comes for free.
 fn print_diagram(w: WorldRef<'_>) {
-    let g = w.world().graph();
-    let mut edges: Vec<String> = g
-        .edge_references()
-        .map(|e| format!("{} -> {}", g[e.source()], g[e.target()]))
+    let mut edges: Vec<String> = w
+        .world()
+        .edges()
+        .map(|(from, to)| format!("{from} -> {to}"))
         .collect();
     edges.sort();
     println!("  causal diagram: {}", edges.join(", "));

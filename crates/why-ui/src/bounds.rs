@@ -1,12 +1,9 @@
 use std::sync::Arc;
 
-use why_data::{
-    graph::{
-        dagitty::{EdgeInfo, NodeInfo},
-        CausalGraph, Graph,
-    },
-    types::Point,
-};
+use petgraph::graph::Graph;
+use why_data::types::Point;
+
+use crate::model::{CausalGraph, EdgeInfo, NodeInfo};
 
 pub(crate) const VIEWBOX_WIDTH: u32 = 764;
 pub(crate) const VIEWBOX_HEIGHT: u32 = 764;

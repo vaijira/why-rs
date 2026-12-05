@@ -2,11 +2,11 @@ use dominator::{clone, events, svg, with_node, Dom};
 use futures_signals::signal::Mutable;
 use std::sync::Arc;
 use web_sys::{SvgGraphicsElement, SvgPathElement};
-use why_data::{
-    graph::{dagitty::VertexType, CausalGraph, NodeIndex},
-    types::Point,
-};
+use petgraph::graph::NodeIndex;
+use why_data::types::Point;
+use why_parser::dagitty::VertexType;
 
+use crate::model::CausalGraph;
 use crate::svggraph::SvgGraph;
 
 #[derive(Clone, Debug)]

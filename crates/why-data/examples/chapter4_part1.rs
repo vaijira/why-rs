@@ -18,17 +18,15 @@ use why_data::graph::dseparation::{Admg, EdgeKind};
 
 /// Prints a diagram the way the notebook's `<EDGES>` block writes it.
 fn print_graph(name: &str, g: &Admg) {
-    use why_data::graph::EdgeRef;
     println!("  {name}:");
-    let graph = g.graph();
-    let mut edges: Vec<String> = graph
-        .edge_references()
-        .map(|e| {
-            let arrow = match e.weight() {
+    let mut edges: Vec<String> = g
+        .edges()
+        .map(|(from, to, kind)| {
+            let arrow = match kind {
                 EdgeKind::Directed => "->",
                 EdgeKind::Bidirected => "--",
             };
-            format!("    {} {arrow} {}", graph[e.source()], graph[e.target()])
+            format!("    {from} {arrow} {to}")
         })
         .collect();
     edges.sort();

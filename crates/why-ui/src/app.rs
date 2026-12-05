@@ -3,13 +3,14 @@ use std::sync::Arc;
 use dominator::{clone, events, html, with_node, Dom};
 use futures_signals::signal::SignalExt;
 use web_sys::HtmlElement;
-use why_parser::dagitty::DagittyParser;
+use why_parser::dagitty;
 
 use crate::bounds::{Bounds, ContainerCoordinates};
 use crate::css::{
     BODY_CLASS, LEFT_LEGEND_DIV_CLASS, MAIN_CLASS, MENU_DIV_CLASS, RIGHT_LEGEND_DIV_CLASS,
     SVG_DIV_CLASS,
 };
+use crate::model::UiGraph;
 use crate::model_data_section::ModelDataSection;
 use crate::svggraph::{SvgGraph, DEFAULT_GRAPH};
 use crate::variable_section::VariableSection;
@@ -20,13 +21,13 @@ pub struct App {
 
 impl App {
     pub fn new() -> Arc<Self> {
-        let g = match DagittyParser::parse_str(DEFAULT_GRAPH) {
-            Ok(g) => g,
+        let doc = match dagitty::parse(DEFAULT_GRAPH) {
+            Ok(doc) => doc,
             Err(err) => panic!("Unable to parse default graph, error: {}", err),
         };
 
         Arc::new(Self {
-            svg_graph: SvgGraph::new(g),
+            svg_graph: SvgGraph::new(UiGraph::from_dagitty(&doc)),
         })
     }
 

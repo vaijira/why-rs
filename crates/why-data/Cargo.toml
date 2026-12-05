@@ -5,7 +5,6 @@ authors = ["Jorge Perez Burgos <vaijira@gmail.com>"]
 edition = "2024"
 
 [dependencies]
-futures-signals = "0.3"
 petgraph = "0.8"
 # Two separate reasons this floor cannot drop:
 #   0.2.12 takes `faer` with `default-features = false`, dropping the `rayon`
