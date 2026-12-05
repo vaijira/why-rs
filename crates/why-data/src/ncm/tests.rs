@@ -386,3 +386,14 @@ fn ill_formed_models_are_rejected() {
         Err(NcmError::Cyclic(_))
     ));
 }
+
+#[test]
+fn expand_rejects_conflicting_values() {
+    let mut g = Admg::new();
+    g.directed("X", "Y");
+    let q = CtfQuery::parse(&g, "P(y_x)").unwrap();
+    assert!(matches!(
+        expand(&q, &[("x", "1"), ("x", "0"), ("y", "1")]),
+        Err(NcmError::Assignment(_))
+    ));
+}

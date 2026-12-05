@@ -298,8 +298,8 @@ impl Model {
                     .collect();
                 let refs: Vec<(&str, &str)> =
                     assignment.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
-                pi.set(v, &refs, "1", p1);
-                pi.set(v, &refs, "0", 1.0 - p1);
+                pi.set(v, &refs, "1", p1).unwrap();
+                pi.set(v, &refs, "0", 1.0 - p1).unwrap();
             }
         }
         pi
@@ -1136,3 +1136,14 @@ fn ctf_tr_is_sound_and_extends_ctf_infer() {
 }
 
 
+
+/// A parent assignment that gives a variable two values is rejected by
+/// `set` and matches no row in `probability`.
+#[test]
+fn target_policy_rejects_conflicting_parents() {
+    let mut pi = TargetPolicy::new();
+    pi.set("X", &[("R", "0")], "1", 0.8).unwrap();
+    assert!(pi.set("X", &[("R", "0"), ("R", "1")], "1", 0.5).is_err());
+    assert_eq!(pi.probability("X", "1", &[("R", "0")]), Some(0.8));
+    assert_eq!(pi.probability("X", "1", &[("R", "0"), ("R", "1")]), None);
+}

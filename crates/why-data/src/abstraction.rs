@@ -123,6 +123,8 @@ pub enum AbstractionError {
     Dataset(FairnessError),
     /// An enumeration needs more than the given number of entries.
     TooLarge(usize),
+    /// Values were given that assign a variable twice.
+    Assignment(crate::types::AssignmentError),
 }
 
 impl From<ScmError> for AbstractionError {
@@ -155,9 +157,16 @@ impl From<FairnessError> for AbstractionError {
     }
 }
 
+impl From<crate::types::AssignmentError> for AbstractionError {
+    fn from(e: crate::types::AssignmentError) -> Self {
+        Self::Assignment(e)
+    }
+}
+
 impl fmt::Display for AbstractionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Assignment(e) => e.fmt(f),
             Self::BadCluster(c) => write!(f, "bad cluster {c}: empty or named twice"),
             Self::Overlap(v) => write!(f, "{v} is in two clusters"),
             Self::UnknownCluster(c) => write!(f, "unknown cluster {c}"),
@@ -186,6 +195,7 @@ impl std::error::Error for AbstractionError {
     /// message, so the chain continues from the wrapped error's own source.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::Assignment(e) => e.source(),
             Self::Scm(e) => e.source(),
             Self::Graph(e) => e.source(),
             Self::Identification(e) => e.source(),

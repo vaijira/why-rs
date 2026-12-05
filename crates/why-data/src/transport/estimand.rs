@@ -1,6 +1,7 @@
 //! Estimands whose factors come from different domains, and their plug-in
 //! evaluation.
 
+use crate::types::IntoAssignment;
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
@@ -331,11 +332,16 @@ impl Estimand {
     /// [`TransportError::InvalidInput`] if a free variable is unassigned,
     /// [`TransportError::Positivity`] for a conditional on a null event, and
     /// whatever `dists` reports for a missing domain or variable.
+    ///
+    /// [`TransportError::Assignment`] if `at` gives a variable two different values.
     pub fn evaluate(
         &self,
         dists: &impl Distributions,
-        at: &[(&str, &str)],
+        at: impl IntoAssignment<String>,
     ) -> Result<f64, TransportError> {
+        let at = at.into_assignment()?;
+        let at_pairs = at.to_pairs();
+        let at = at_pairs.as_slice();
         let mut env: HashMap<String, String> = at
             .iter()
             .map(|(k, v)| ((*k).to_string(), (*v).to_string()))

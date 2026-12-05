@@ -1,6 +1,7 @@
 //! Counterfactual queries as the worlds an NCM simulates (Eq. 13.150,
 //! Def. 13.3.1).
 
+use crate::types::IntoAssignment;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{NcmError, NcmStructure};
@@ -77,7 +78,12 @@ pub struct Expanded {
 /// [`NcmError::MissingValue`] for a value name `values` lacks, and
 /// [`NcmError::Query`] for a nested subscript entry that nests a different
 /// variable than the one it sets.
-pub fn expand(query: &CtfQuery, values: &[(&str, &str)]) -> Result<Expanded, NcmError> {
+///
+/// [`NcmError::Assignment`] if `values` gives a variable two different values.
+pub fn expand(query: &CtfQuery, values: impl IntoAssignment<String>) -> Result<Expanded, NcmError> {
+        let values = values.into_assignment()?;
+        let values_pairs = values.to_pairs();
+        let values = values_pairs.as_slice();
     let values: BTreeMap<&str, &str> = values.iter().copied().collect();
     let mut worlds: Vec<World> = Vec::new();
     let mut convert = |e: &Event| -> Result<Assignment, NcmError> {

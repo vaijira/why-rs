@@ -1,6 +1,7 @@
 //! Augmented SCMs (Def. 14.1.1) and image counterfactual distributions
 //! (Eq. 14.4, Def. 14.3.1).
 
+use crate::types::IntoAssignment;
 use std::collections::HashMap;
 
 use super::AscmError;
@@ -164,10 +165,15 @@ impl Ascm {
     ///
     /// The model's errors, for instance for an `x` that names no endogenous
     /// variable.
+    ///
+    /// [`AscmError::Assignment`] if `x` gives a variable two different values.
     pub fn image_counterfactual(
         &mut self,
-        x: &[(&str, Value)],
+        x: impl IntoAssignment<Value>,
     ) -> Result<ImageCounterfactual, AscmError> {
+        let x = x.into_assignment()?;
+        let x_pairs = x.to_value_pairs();
+        let x = x_pairs.as_slice();
         let image = self.image.clone();
         let edited = self.names_in(x, &image)?;
         let mut columns: Vec<&str> = image.iter().map(String::as_str).collect();
@@ -196,12 +202,23 @@ impl Ascm {
     ///
     /// [`AscmError::ImpossibleCondition`] when `given` has probability zero,
     /// and the model's errors.
+    ///
+    /// [`AscmError::Assignment`] if `x`, `events` or `given` gives a variable two different values.
     pub fn counterfactual(
         &mut self,
-        x: &[(&str, Value)],
-        events: &[(&str, Value)],
-        given: &[(&str, Value)],
+        x: impl IntoAssignment<Value>,
+        events: impl IntoAssignment<Value>,
+        given: impl IntoAssignment<Value>,
     ) -> Result<f64, AscmError> {
+        let x = x.into_assignment()?;
+        let x_pairs = x.to_value_pairs();
+        let x = x_pairs.as_slice();
+        let events = events.into_assignment()?;
+        let events_pairs = events.to_value_pairs();
+        let events = events_pairs.as_slice();
+        let given = given.into_assignment()?;
+        let given_pairs = given.to_value_pairs();
+        let given = given_pairs.as_slice();
         let num = self.joint_counterfactual(x, events, given)?;
         let den = self.joint_counterfactual(&[], given, &[])?;
         if den <= 0.0 {
@@ -216,12 +233,23 @@ impl Ascm {
     /// # Errors
     ///
     /// The model's errors.
+    ///
+    /// [`AscmError::Assignment`] if `x`, `events` or `factual` gives a variable two different values.
     pub fn joint_counterfactual(
         &mut self,
-        x: &[(&str, Value)],
-        events: &[(&str, Value)],
-        factual: &[(&str, Value)],
+        x: impl IntoAssignment<Value>,
+        events: impl IntoAssignment<Value>,
+        factual: impl IntoAssignment<Value>,
     ) -> Result<f64, AscmError> {
+        let x = x.into_assignment()?;
+        let x_pairs = x.to_value_pairs();
+        let x = x_pairs.as_slice();
+        let events = events.into_assignment()?;
+        let events_pairs = events.to_value_pairs();
+        let events = events_pairs.as_slice();
+        let factual = factual.into_assignment()?;
+        let factual_pairs = factual.to_value_pairs();
+        let factual = factual_pairs.as_slice();
         let names: Vec<String> = events.iter().map(|(n, _)| (*n).to_string()).collect();
         let renamed = self.names_in(x, &names)?;
         let mut columns: Vec<&str> = renamed.iter().map(String::as_str).collect();

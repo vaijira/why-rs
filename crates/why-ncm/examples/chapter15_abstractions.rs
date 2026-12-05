@@ -129,7 +129,7 @@ fn part1() {
     .unwrap();
     let l1 = layer_consistency(&mut low, &mut naive, &tau, 1, 1e-6).unwrap();
     let l2 = layer_consistency(&mut low, &mut naive, &tau, 2, 1e-6).unwrap();
-    let effect = [Term::new(&[("A", "1"), ("B", "1")], &[("Y", "1")])];
+    let effect = [Term::new(&[("A", "1"), ("B", "1")], &[("Y", "1")]).unwrap()];
     let (q, tq) = q_consistency(&mut low, &mut naive, &tau, &effect).unwrap();
     println!(
         "Eq. 15.33's M_H: L1-τ consistent {}, L2-τ consistent {}; P(Y_(A=1,B=1) = 1) = {q:.3} vs P(Y_(X=1) = 1) = {tq:.3}",
@@ -214,7 +214,7 @@ fn part2() {
             "C = {AB, Y}"
         };
         let symbolic = abstract_identify(&g, &tau, &q, &[Input::observational()]);
-        let objective = Objective::new(q.clone(), &[("X", "1"), ("Y", "1")]);
+        let objective = Objective::new(q.clone(), &[("X", "1"), ("Y", "1")]).unwrap();
         let config = NcmConfig {
             epochs: if with_r { 3000 } else { 1000 },
             ..NcmConfig::default()
@@ -347,7 +347,7 @@ fn part3() {
     let gc = tau.cdag(&g).unwrap();
 
     // The truth, P(BH_(D=4) = 1), from the low-level model.
-    let truth = low_level(&mut low, &tau, &[Term::new(&[("D", "4")], &[("BH", "1")])]).unwrap();
+    let truth = low_level(&mut low, &tau, &[Term::new(&[("D", "4")], &[("BH", "1")]).unwrap()]).unwrap();
     // 5000 sampled patrons.
     let mut rng = Rng(15);
     let vars = ["R", "D", "C", "F", "P", "B"];
@@ -377,7 +377,7 @@ fn part3() {
     let count = |f: &dyn Fn(usize) -> bool| (0..high.len()).filter(|&r| f(r)).count() as f64;
     let naive = count(&|r| high.value("DH", r) == Some("1") && high.value("BH", r) == Some("1"))
         / count(&|r| high.value("DH", r) == Some("1"));
-    let objective = Objective::new(q, &values);
+    let objective = Objective::new(q, &values).unwrap();
     let neural = neural_abstract_id(
         &g,
         &tau,

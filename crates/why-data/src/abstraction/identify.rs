@@ -1,6 +1,7 @@
 //! Abstract identification (Def. 15.3.2) by the dual abstract ID theorem
 //! (Thm 15.3.2).
 
+use crate::types::IntoAssignment;
 use super::{Abstraction, AbstractionError};
 use crate::fairness::Dataset;
 use crate::graph::cinfer::Input;
@@ -64,13 +65,16 @@ pub fn abstract_identify(
 /// Those of [`abstract_identify`] and [`Abstraction::transform`], and
 /// [`AbstractionError::Transport`] when the estimand divides by an empty
 /// cell or a value name is missing.
+///
+/// [`AbstractionError::Assignment`] if `values` gives a variable two different values.
 pub fn abstract_estimate(
     g: &Admg,
     tau: &Abstraction,
     query: &CtfQuery,
-    values: &[(&str, &str)],
+    values: impl IntoAssignment<String>,
     data: &Dataset,
 ) -> Result<f64, AbstractionError> {
+    let values = values.into_assignment()?;
     let d = abstract_identify(g, tau, query, &[Input::observational()])?;
     match d.estimand {
         CtfEstimand::Zero => Ok(0.0),
@@ -78,7 +82,7 @@ pub fn abstract_estimate(
         CtfEstimand::Formula(f) => {
             let high = tau.transform(data)?;
             let dists = EmpiricalDistributions::new().with(Domain::Target, &high);
-            Ok(Estimand::from_formula(&f, &Domain::Target).evaluate(&dists, values)?)
+            Ok(Estimand::from_formula(&f, &Domain::Target).evaluate(&dists, &values)?)
         }
     }
 }

@@ -132,6 +132,8 @@ pub enum NcmError {
     BadImages(String),
     /// The abstraction is malformed for the graph or the data (chapter 15).
     Abstraction(why_data::abstraction::AbstractionError),
+    /// Values were given that assign a variable twice.
+    Assignment(why_data::types::AssignmentError),
 }
 
 impl From<StructureError> for NcmError {
@@ -149,9 +151,16 @@ impl From<why_data::graph::dseparation::DSepError> for NcmError {
     }
 }
 
+impl From<why_data::types::AssignmentError> for NcmError {
+    fn from(e: why_data::types::AssignmentError) -> Self {
+        Self::Assignment(e)
+    }
+}
+
 impl fmt::Display for NcmError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Assignment(e) => e.fmt(f),
             Self::Structure(e) => e.fmt(f),
             Self::MissingColumn(v) => write!(f, "a data set has no column for {v}"),
             Self::UnknownLevel { var, level } => {
@@ -172,6 +181,7 @@ impl std::error::Error for NcmError {
     /// message, so the chain continues from the wrapped error's own source.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::Assignment(e) => e.source(),
             Self::Structure(e) => e.source(),
             Self::Abstraction(e) => e.source(),
             _ => None,

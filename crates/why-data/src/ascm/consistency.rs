@@ -1,5 +1,6 @@
 //! Ctf-consistent estimators (Def. 14.3.2).
 
+use crate::types::IntoAssignment;
 use std::collections::BTreeMap;
 
 use super::{AscmError, Interval, optimal_bounds};
@@ -70,15 +71,20 @@ pub fn total_variation(p: &Dataset, q: &Dataset, vars: &[&str]) -> Result<f64, A
 /// # Errors
 ///
 /// Those of [`optimal_bounds`] and [`total_variation`].
+///
+/// [`AscmError::Assignment`] if `values` gives a variable two different values.
 pub fn ctf_consistency(
     g: &Admg,
     truth: &Dataset,
     proxy: &Dataset,
     query: &CtfQuery,
-    values: &[(&str, &str)],
+    values: impl IntoAssignment<String>,
     value: f64,
     tolerance: f64,
 ) -> Result<CtfConsistency, AscmError> {
+        let values = values.into_assignment()?;
+        let values_pairs = values.to_pairs();
+        let values = values_pairs.as_slice();
     let vars = g.variables();
     let fit = total_variation(truth, proxy, &vars)?;
     let bounds = optimal_bounds(g, truth, query, values)?;

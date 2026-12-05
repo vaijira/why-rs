@@ -78,6 +78,7 @@
 //! Not implemented: the exercises' informal tasks, and conditional σ-TR
 //! completeness (see above).
 
+use crate::types::{Assignment, AssignmentError, IntoAssignment};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
@@ -171,10 +172,13 @@ impl std::error::Error for TrError {
 /// ```
 /// use why_data::generalize::TargetPolicy;
 ///
+/// # fn main() -> Result<(), why_data::types::AssignmentError> {
 /// let mut pi = TargetPolicy::new();
-/// pi.set("X", &[("R", "0")], "1", 0.8);
-/// pi.set("X", &[("R", "0")], "0", 0.2);
+/// pi.set("X", &[("R", "0")], "1", 0.8)?;
+/// pi.set("X", &[("R", "0")], "0", 0.2)?;
 /// assert_eq!(pi.probability("X", "1", &[("R", "0")]), Some(0.8));
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TargetPolicy {
@@ -192,29 +196,47 @@ impl TargetPolicy {
     }
 
     /// Sets `P̂(var = value | parents)`.
-    pub fn set(&mut self, var: &str, parents: &[(&str, &str)], value: &str, p: f64) {
-        let mut key: Vec<(String, String)> = parents
-            .iter()
-            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
-            .collect();
-        key.sort();
+    ///
+    /// # Errors
+    ///
+    /// [`AssignmentError::Conflict`] if `parents` gives a variable two
+    /// values; the policy is then unchanged.
+    pub fn set(
+        &mut self,
+        var: &str,
+        parents: impl IntoAssignment<String>,
+        value: &str,
+        p: f64,
+    ) -> Result<(), AssignmentError> {
+        let key = Self::key(parents.into_assignment()?);
         self.tables
             .entry(var.to_string())
             .or_default()
             .entry(key)
             .or_default()
             .insert(value.to_string(), p);
+        Ok(())
+    }
+
+    /// The parent assignment as a sorted row key.
+    fn key(parents: Assignment<String>) -> Vec<(String, String)> {
+        let mut key: Vec<(String, String)> =
+            parents.iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
+        key.sort();
+        key
     }
 
     /// `P̂(var = value | parents)`, or `None` if it was never set. A value
-    /// missing from a row that was set has probability zero.
+    /// missing from a row that was set has probability zero. Parents that
+    /// give a variable two values match no row, so they also give `None`.
     #[must_use]
-    pub fn probability(&self, var: &str, value: &str, parents: &[(&str, &str)]) -> Option<f64> {
-        let mut key: Vec<(String, String)> = parents
-            .iter()
-            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
-            .collect();
-        key.sort();
+    pub fn probability(
+        &self,
+        var: &str,
+        value: &str,
+        parents: impl IntoAssignment<String>,
+    ) -> Option<f64> {
+        let key = Self::key(parents.into_assignment().ok()?);
         let row = self.tables.get(var)?.get(&key)?;
         Some(row.get(value).copied().unwrap_or(0.0))
     }

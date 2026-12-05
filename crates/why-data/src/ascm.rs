@@ -141,6 +141,8 @@ pub enum AscmError {
     /// The canonical model needs more response types or assignments than the
     /// given limit.
     TooLarge(usize),
+    /// Values were given that assign a variable twice.
+    Assignment(crate::types::AssignmentError),
 }
 
 impl From<ScmError> for AscmError {
@@ -170,9 +172,16 @@ impl From<FairnessError> for AscmError {
     }
 }
 
+impl From<crate::types::AssignmentError> for AscmError {
+    fn from(e: crate::types::AssignmentError) -> Self {
+        Self::Assignment(e)
+    }
+}
+
 impl fmt::Display for AscmError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Assignment(e) => e.fmt(f),
             Self::Scm(e) => e.fmt(f),
             Self::Structure(e) => e.fmt(f),
             Self::UnknownVariable(v) => write!(f, "unknown variable {v}"),
@@ -209,6 +218,7 @@ impl std::error::Error for AscmError {
     /// message, so the chain continues from the wrapped error's own source.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::Assignment(e) => e.source(),
             Self::Scm(e) => e.source(),
             Self::Structure(e) => e.source(),
             Self::Dataset(e) => e.source(),

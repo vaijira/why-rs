@@ -165,7 +165,7 @@ fn example_15_1_the_total_vote() {
     let q = [Term::new(
         &[("X1", "1"), ("X2", "1"), ("X3", "0")],
         &[("Y", "1")],
-    )];
+    ).unwrap()];
     let (l, h) = q_consistency(&mut low2, &mut high, &tau, &q).unwrap();
     assert!(close(l, 1.0) && close(h, 1.0));
     // Alg. 51 recovers an equivalent M_H.
@@ -182,10 +182,10 @@ fn example_15_5_matches_layer_1_but_not_layer_2() {
     let mut low = drug();
     // Eqs. 15.26 and 15.27.
     let tau = drug_tau(false);
-    let p11 = low_level(&mut low, &tau, &[Term::new(&[], &[("X", "1"), ("Y", "1")])]).unwrap();
-    let p1 = low_level(&mut low, &tau, &[Term::new(&[], &[("X", "1")])]).unwrap();
+    let p11 = low_level(&mut low, &tau, &[Term::new(&[], &[("X", "1"), ("Y", "1")]).unwrap()]).unwrap();
+    let p1 = low_level(&mut low, &tau, &[Term::new(&[], &[("X", "1")]).unwrap()]).unwrap();
     assert!((p11 / p1 - 0.853).abs() < 5e-4);
-    let effect = [Term::new(&[("A", "1"), ("B", "1")], &[("Y", "1")])];
+    let effect = [Term::new(&[("A", "1"), ("B", "1")], &[("Y", "1")]).unwrap()];
     assert!(close(low_level(&mut low, &tau, &effect).unwrap(), 0.5));
 
     // M_H of Eqs. 15.31-15.34.
@@ -208,14 +208,14 @@ fn example_15_5_matches_layer_1_but_not_layer_2() {
     let l2 = layer_consistency(&mut low, &mut high, &tau, 2, 1e-6).unwrap();
     assert!(!l2.holds);
     // Q = P(Y = 1, A = 1, B = 1) agrees; Q' = P(Y_{A=1,B=1} = 1) does not.
-    let q = [Term::new(&[], &[("X", "1"), ("Y", "1")])];
+    let q = [Term::new(&[], &[("X", "1"), ("Y", "1")]).unwrap()];
     let (l, h) = q_consistency(&mut low, &mut high, &tau, &q).unwrap();
     assert!((l - h).abs() < 1e-6 && (l - 0.29).abs() < 1e-12);
     let (l, h) = q_consistency(&mut low, &mut high, &tau, &effect).unwrap();
     assert!(close(l, 0.5) && (h - 0.852941).abs() < 1e-9);
     // A low-level intervention on part of a cluster has no counterpart.
     assert_eq!(
-        low_level(&mut low, &tau, &[Term::new(&[("A", "1")], &[("Y", "1")])]),
+        low_level(&mut low, &tau, &[Term::new(&[("A", "1")], &[("Y", "1")]).unwrap()]),
         Err(AbstractionError::Partial("X".into()))
     );
 }
@@ -287,8 +287,8 @@ fn examples_15_6_and_15_7_the_invariance_condition() {
     let mut low = cholesterol();
     // Eqs. 15.48-15.49: one high-level query, two low-level values.
     let tc = cholesterol_tau(true);
-    let q1 = [Term::new(&[("HDL", "0"), ("LDL", "1")], &[("Y", "1")])];
-    let q2 = [Term::new(&[("HDL", "1"), ("LDL", "0")], &[("Y", "1")])];
+    let q1 = [Term::new(&[("HDL", "0"), ("LDL", "1")], &[("Y", "1")]).unwrap()];
+    let q2 = [Term::new(&[("HDL", "1"), ("LDL", "0")], &[("Y", "1")]).unwrap()];
     assert!(close(low_level(&mut low, &tc, &q1).unwrap(), 0.9));
     assert!(close(low_level(&mut low, &tc, &q2).unwrap(), 0.1));
     fn pairs(t: &[Term]) -> Vec<(&str, &str)> {
@@ -386,7 +386,7 @@ fn example_15_9_is_not_tau_identifiable() {
         .unwrap()
     };
     let mut low = drug();
-    let effect = [Term::new(&[("A", "1"), ("B", "1")], &[("Y", "1")])];
+    let effect = [Term::new(&[("A", "1"), ("B", "1")], &[("Y", "1")]).unwrap()];
     let mut values = Vec::new();
     for first in [true, false] {
         let mut m = model(first);
@@ -478,7 +478,7 @@ fn example_15_10_is_tau_identifiable() {
             .unwrap()
             .holds
     );
-    let effect = [Term::new(&[("A", "1"), ("B", "1")], &[("Y", "1")])];
+    let effect = [Term::new(&[("A", "1"), ("B", "1")], &[("Y", "1")]).unwrap()];
     let (l, h) = q_consistency(&mut low, &mut mh, &tau, &effect).unwrap();
     assert!(close(l, 0.5) && close(h, 0.5));
 }
@@ -678,4 +678,10 @@ fn the_aic_check_is_sound_on_random_models() {
         accepted >= 5 && rejected >= 5,
         "{accepted} accepted, {rejected} rejected"
     );
+}
+
+#[test]
+fn term_rejects_conflicting_values() {
+    assert!(Term::new(&[("A", "1"), ("A", "0")], &[]).is_err());
+    assert!(Term::new(&[("A", "1")], &[("Y", "1"), ("Y", "1")]).is_ok());
 }

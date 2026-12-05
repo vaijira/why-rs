@@ -7,6 +7,7 @@ use std::fmt;
 use rssn::symbolic::core::Expr;
 
 use super::{
+    Rollout,
     CrlError, Dataset, NucReport, Plan, Policy, PolicySpace, Reward, SbcReport, State, Uniform,
     conditions, diagram, optimize,
 };
@@ -695,7 +696,7 @@ impl Task {
     }
 
     /// Algorithm 19. It first checks the [`Task::justification`], then
-    /// interacts with `env` for `episodes` episodes under the regime. Under
+    /// interacts with `env` for `rollout.episodes` episodes under the regime. Under
     /// `see` it observes; under `do` it follows `π_UNIF`. Finally it returns
     /// the policy [`optimize`] picks from the data.
     ///
@@ -706,9 +707,9 @@ impl Task {
     pub fn run(
         &self,
         env: &mut dyn Environment,
-        episodes: usize,
-        seed: u64,
+        rollout: Rollout,
     ) -> Result<Learned, CrlError> {
+        let Rollout { episodes, seed } = rollout;
         let justification = self.justification()?;
         let mut rng = SplitMix64::new(seed);
         let mut uniform = || rng.unit();

@@ -1,6 +1,7 @@
 //! NCMs built from binary-step units, as in the book's worked examples, with
 //! exact query evaluation and Algorithm 48.
 
+use crate::types::IntoAssignment;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Expanded, Fix, NcmError, c2_components, expand};
@@ -465,7 +466,12 @@ impl StepNcm {
     /// [`NcmError::NotAxisAligned`] when a unit mixes a noise with other
     /// inputs; [`NcmError::TooLarge`] past ten million boxes; the errors of
     /// [`expand`]; and others for an ill-formed model.
-    pub fn probability(&self, query: &CtfQuery, values: &[(&str, &str)]) -> Result<f64, NcmError> {
+    ///
+    /// [`NcmError::Assignment`] if `values` gives a variable two different values.
+    pub fn probability(&self, query: &CtfQuery, values: impl IntoAssignment<String>) -> Result<f64, NcmError> {
+        let values = values.into_assignment()?;
+        let values_pairs = values.to_pairs();
+        let values = values_pairs.as_slice();
         const LIMIT: usize = 10_000_000;
         let expanded = expand(query, values)?;
         let order = self.order()?;
@@ -525,13 +531,18 @@ impl StepNcm {
     ///
     /// [`NcmError::ImpossibleCondition`] when a million draws in a row
     /// reject; the errors of [`expand`]; others for an ill-formed model.
+    ///
+    /// [`NcmError::Assignment`] if `values` gives a variable two different values.
     pub fn sample(
         &self,
         query: &CtfQuery,
-        values: &[(&str, &str)],
+        values: impl IntoAssignment<String>,
         m: usize,
         seed: u64,
     ) -> Result<Vec<Vec<String>>, NcmError> {
+        let values = values.into_assignment()?;
+        let values_pairs = values.to_pairs();
+        let values = values_pairs.as_slice();
         let expanded = expand(query, values)?;
         let order = self.order()?;
         let given = self.targets(&expanded.given)?;
@@ -570,13 +581,18 @@ impl StepNcm {
     /// # Errors
     ///
     /// Those of [`StepNcm::sample`].
+    ///
+    /// [`NcmError::Assignment`] if `values` gives a variable two different values.
     pub fn estimate(
         &self,
         query: &CtfQuery,
-        values: &[(&str, &str)],
+        values: impl IntoAssignment<String>,
         m: usize,
         seed: u64,
     ) -> Result<f64, NcmError> {
+        let values = values.into_assignment()?;
+        let values_pairs = values.to_pairs();
+        let values = values_pairs.as_slice();
         let expanded = expand(query, values)?;
         let wanted: Vec<&str> = expanded.events.iter().map(|a| a.level.as_str()).collect();
         let draws = self.sample(query, values, m, seed)?;

@@ -7,6 +7,7 @@ use std::f64::consts::PI;
 use super::lp::{Cmp, Lp, LpOutcome};
 use super::online::{finish, index_policy, positions, ucb_index};
 use super::{
+    Rollout,
     Cdm, CrlError, Dataset, Environment, OnlineRun, Policy, PolicySpace, Reward, State,
     TabularPolicy,
 };
@@ -177,7 +178,7 @@ pub struct UcbPlus {
 }
 
 impl UcbPlus {
-    /// Runs for `episodes` episodes in `env`, pulling arms of `action`.
+    /// Runs for `rollout.episodes` episodes in `env`, pulling arms of `action`.
     ///
     /// # Errors
     ///
@@ -187,9 +188,9 @@ impl UcbPlus {
         env: &mut dyn Environment,
         action: &str,
         reward: &Reward,
-        episodes: usize,
-        seed: u64,
+        rollout: Rollout,
     ) -> Result<OnlineRun, CrlError> {
+        let Rollout { episodes, seed } = rollout;
         let arms = env
             .domain(action)
             .ok_or_else(|| CrlError::Unknown(action.to_string()))?;
@@ -221,7 +222,7 @@ pub struct UcbTransfer {
 }
 
 impl UcbTransfer {
-    /// Runs for `episodes` episodes in `env`, pulling arms of `action`.
+    /// Runs for `rollout.episodes` episodes in `env`, pulling arms of `action`.
     ///
     /// # Errors
     ///
@@ -232,9 +233,9 @@ impl UcbTransfer {
         env: &mut dyn Environment,
         action: &str,
         reward: &Reward,
-        episodes: usize,
-        seed: u64,
+        rollout: Rollout,
     ) -> Result<OnlineRun, CrlError> {
+        let Rollout { episodes, seed } = rollout;
         let arms = env
             .domain(action)
             .ok_or_else(|| CrlError::Unknown(action.to_string()))?;
@@ -737,7 +738,7 @@ struct Counts {
 }
 
 impl UcbCdm {
-    /// Runs for `episodes` episodes in `env` over `space`.
+    /// Runs for `rollout.episodes` episodes in `env` over `space`.
     ///
     /// # Errors
     ///
@@ -750,9 +751,9 @@ impl UcbCdm {
         env: &mut dyn Environment,
         space: &PolicySpace,
         reward: &Reward,
-        episodes: usize,
-        seed: u64,
+        rollout: Rollout,
     ) -> Result<CdmRun, CrlError> {
+        let Rollout { episodes, seed } = rollout;
         if let Some(b) = &self.bounds
             && b.space != *space
         {

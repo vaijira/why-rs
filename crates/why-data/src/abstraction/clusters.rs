@@ -1,6 +1,7 @@
 //! Constructive abstraction functions (Defs. 15.2.1, 15.2.2) and cluster
 //! causal diagrams (Def. 15.3.1).
 
+use crate::types::IntoAssignment;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
@@ -189,10 +190,15 @@ impl Abstraction {
     /// # Errors
     ///
     /// [`AbstractionError::Partial`] when a cluster is only partly assigned.
+    ///
+    /// [`AbstractionError::Assignment`] if `assignment` gives a variable two different values.
     pub fn tau(
         &self,
-        assignment: &[(&str, &str)],
+        assignment: impl IntoAssignment<String>,
     ) -> Result<Vec<(String, String)>, AbstractionError> {
+        let assignment = assignment.into_assignment()?;
+        let assignment_pairs = assignment.to_pairs();
+        let assignment = assignment_pairs.as_slice();
         let given: BTreeMap<&str, &str> = assignment.iter().copied().collect();
         let mut out = Vec::new();
         for c in &self.clusters {

@@ -107,6 +107,7 @@
 //! AST itself — including `And`/`Or`/`Not`/`Xor`, the comparisons, and `Apply`
 //! for uninterpreted mechanisms such as chapter 4's `se := f_se(u_se)`.
 
+use crate::types::IntoAssignment;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
@@ -399,11 +400,20 @@ pub enum ScmError {
     Unevaluable(String),
     /// Conditioning on an event of probability zero.
     ZeroProbability,
+    /// Values were given that assign a variable twice.
+    Assignment(crate::types::AssignmentError),
+}
+
+impl From<crate::types::AssignmentError> for ScmError {
+    fn from(e: crate::types::AssignmentError) -> Self {
+        Self::Assignment(e)
+    }
 }
 
 impl fmt::Display for ScmError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Assignment(e) => e.fmt(f),
             Self::EmptyDistribution(v) => write!(f, "distribution of {v} is empty"),
             Self::ProbabilityOutOfRange(v) => {
                 write!(f, "distribution of {v} has a probability outside [0, 1]")
@@ -423,7 +433,16 @@ impl fmt::Display for ScmError {
     }
 }
 
-impl std::error::Error for ScmError {}
+impl std::error::Error for ScmError {
+    /// Wrapped errors are transparent: their message is this error's
+    /// message, so the chain continues from the wrapped error's own source.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Assignment(e) => e.source(),
+            _ => None,
+        }
+    }
+}
 
 /// Identifies one world of a [`Model`]: the observational one, or one produced
 /// by an intervention.
@@ -634,7 +653,12 @@ impl Model {
     /// Returns [`ScmError::NotEndogenous`] if `x` names a variable that is not
     /// endogenous in the observational world, and [`ScmError::WorldCollision`]
     /// if the generated names are already taken.
-    pub fn intervene(&mut self, x: &[(&str, Value)]) -> Result<WorldId, ScmError> {
+    ///
+    /// [`ScmError::Assignment`] if `x` gives a variable two different values.
+    pub fn intervene(&mut self, x: impl IntoAssignment<Value>) -> Result<WorldId, ScmError> {
+        let x = x.into_assignment()?;
+        let x_pairs = x.to_value_pairs();
+        let x = x_pairs.as_slice();
         let replacements: Vec<(&str, Expr)> = x
             .iter()
             .map(|(k, v)| {
@@ -976,7 +1000,15 @@ impl<'a> WorldRef<'a> {
     /// Returns [`ScmError::Overlap`] if a variable appears in both `x` and
     /// `given`, [`ScmError::ZeroProbability`] if `given` cannot occur, and
     /// otherwise the errors of [`WorldRef::probability_table`].
-    pub fn query(self, x: &[(&str, Value)], given: &[(&str, Value)]) -> Result<f64, ScmError> {
+    ///
+    /// [`ScmError::Assignment`] if `x` or `given` gives a variable two different values.
+    pub fn query(self, x: impl IntoAssignment<Value>, given: impl IntoAssignment<Value>) -> Result<f64, ScmError> {
+        let x = x.into_assignment()?;
+        let x_pairs = x.to_value_pairs();
+        let x = x_pairs.as_slice();
+        let given = given.into_assignment()?;
+        let given_pairs = given.to_value_pairs();
+        let given = given_pairs.as_slice();
         let world = self.world();
         let x: Vec<(String, Value)> = x.iter().map(|(k, v)| (world.resolve(k), *v)).collect();
         let given: Vec<(String, Value)> =
@@ -1389,6 +1421,17 @@ mod tests {
     }
 
     /// The chain `x -> z -> y` from chapter 2 of the Causal AI book.
+    #[test]
+    fn conflicting_values_are_rejected() {
+        let mut m = chain();
+        let w = m.observational();
+        assert!(matches!(
+            m.world(w).query(&[("y", T), ("y", F)], &[]),
+            Err(ScmError::Assignment(crate::types::AssignmentError::Conflict { .. }))
+        ));
+        assert!(matches!(m.intervene(&[("x", T), ("x", F)]), Err(ScmError::Assignment(_))));
+    }
+
     fn chain() -> Model {
         Model::new(
             [

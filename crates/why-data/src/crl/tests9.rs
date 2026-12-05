@@ -236,12 +236,12 @@ fn ucb_plus_never_transfers_negatively_experiments_9_1_and_9_2() {
         let obs = observe(&mut env, 5000, 7);
         let bounds = natural_bounds(&obs, "X", &reward).unwrap();
         for seed in 0..20 {
-            let ucb = Ucb.run(&mut env, "X", &reward, episodes, seed).unwrap();
+            let ucb = Ucb.run(&mut env, "X", &reward, Rollout { episodes, seed }).unwrap();
             let plus = UcbPlus { bounds: bounds.clone() }
-                .run(&mut env, "X", &reward, episodes, seed)
+                .run(&mut env, "X", &reward, Rollout { episodes, seed })
                 .unwrap();
             let minus = UcbTransfer { observational: obs.clone() }
-                .run(&mut env, "X", &reward, episodes, seed)
+                .run(&mut env, "X", &reward, Rollout { episodes, seed })
                 .unwrap();
             totals[k][0] += bandit_regret(&ucb, d) / 20.0;
             totals[k][1] += bandit_regret(&plus, d) / 20.0;
@@ -425,8 +425,8 @@ fn ucb_plus_for_cdms_beats_ucb_when_bounds_are_informative() {
     assert!(bounds.policy_bounds(&constant("1", "0")).unwrap().upper < opt.value);
 
     let episodes = 300;
-    let plain = UcbCdm::default().run(&mut env, &space, &reward, episodes, 3).unwrap();
-    let plus = UcbCdm { bounds: Some(bounds) }.run(&mut env, &space, &reward, episodes, 3).unwrap();
+    let plain = UcbCdm::default().run(&mut env, &space, &reward, Rollout { episodes, seed: 3 }).unwrap();
+    let plus = UcbCdm { bounds: Some(bounds) }.run(&mut env, &space, &reward, Rollout { episodes, seed: 3 }).unwrap();
     let r_plain = *plain.regret(&env).unwrap().last().unwrap();
     let r_plus = *plus.regret(&env).unwrap().last().unwrap();
     assert!(r_plus < r_plain, "{r_plus} vs {r_plain}");
@@ -438,13 +438,13 @@ fn ucb_plus_for_cdms_beats_ucb_when_bounds_are_informative() {
     // A space without perfect recall takes the enumeration path.
     let markov = PolicySpace::new([("X1", &["S1"][..]), ("X2", &["S2"])]).unwrap();
     let mut env2 = Cdm::new(env.model().clone(), markov.clone(), reward.clone()).unwrap();
-    let run = UcbCdm::default().run(&mut env2, &markov, &reward, 60, 1).unwrap();
+    let run = UcbCdm::default().run(&mut env2, &markov, &reward, Rollout { episodes: 60, seed: 1 }).unwrap();
     assert_eq!(run.run.rewards.len(), 60);
     let mismatched = UcbCdm {
         bounds: Some(causal_bounds(&obs, &space, &reward).unwrap()),
     };
     assert!(matches!(
-        mismatched.run(&mut env2, &markov, &reward, 1, 1),
+        mismatched.run(&mut env2, &markov, &reward, Rollout { episodes: 1, seed: 1 }),
         Err(CrlError::InvalidInput(_))
     ));
 }
@@ -632,24 +632,24 @@ fn counterfactual_bandits_beat_ucb_in_the_greedy_casino() {
     let episodes = 3000;
 
     let mut env = CtfBandit::new(m.clone(), "X", reward.clone()).unwrap();
-    let ctf = CtfUcb.run(&mut env, episodes, 5).unwrap();
+    let ctf = CtfUcb.run(&mut env, Rollout { episodes, seed: 5 }).unwrap();
     let ctf_regret = *ctf.pseudo_regret(&t).unwrap().last().unwrap();
     // UCB plays atomic interventions, worth 0.3 against 0.45: linear
     // regret 0.15 T (Cor. 9.4.5).
     let mut cdm = Cdm::new(m, PolicySpace::bandit("X"), reward.clone()).unwrap();
-    let ucb = Ucb.run(&mut cdm, "X", &reward, episodes, 5).unwrap();
+    let ucb = Ucb.run(&mut cdm, "X", &reward, Rollout { episodes, seed: 5 }).unwrap();
     let ucb_regret: f64 = ucb.actions.iter().map(|a| 0.45 - t.interventional()[usize::from(a[0] == "1")]).sum();
     close(ucb_regret, 0.15 * episodes as f64, 1e-9);
     assert!(ctf_regret < 0.2 * ucb_regret, "{ctf_regret} vs {ucb_regret}");
 
     // Ctf-RCT commits to X ← ¬X′ after exploring.
-    let rct = CtfRct { trials: 400 }.run(&mut env, episodes, 6).unwrap();
+    let rct = CtfRct { trials: 400 }.run(&mut env, Rollout { episodes, seed: 6 }).unwrap();
     for (xp, x) in rct.intended.iter().zip(&rct.realized).skip(400) {
         assert_ne!(xp, x);
     }
     let r = rct.pseudo_regret(&t).unwrap();
     close(r[episodes - 1], r[399], 1e-12);
-    assert!(matches!(CtfRct { trials: 0 }.run(&mut env, 10, 1), Err(CrlError::InvalidInput(_))));
+    assert!(matches!(CtfRct { trials: 0 }.run(&mut env, Rollout { episodes: 10, seed: 1 }), Err(CrlError::InvalidInput(_))));
 }
 
 /// One stage of the inventory MDP of Ex. 7.2 (Eq. 7.4), with a fair coin
@@ -765,9 +765,9 @@ fn ctf_ucbvi_learns_what_ucbvi_cannot() {
     // Eq. 9.197's constant 7 keeps every Q at its cap H for far longer
     // than a test can run, so use a smaller one.
     let mut env = CtfMdpSimulator::new(mdp.clone()).unwrap();
-    let ctf = CtfUcbvi { bonus: 0.3, ..CtfUcbvi::default() }.run(&mut env, h, episodes, 11).unwrap();
+    let ctf = CtfUcbvi { bonus: 0.3, ..CtfUcbvi::default() }.run(&mut env, h, Rollout { episodes, seed: 11 }).unwrap();
     let exp = CtfUcbvi { bonus: 0.3, use_intent: false, ..CtfUcbvi::default() }
-        .run(&mut env, h, episodes, 11)
+        .run(&mut env, h, Rollout { episodes, seed: 11 })
         .unwrap();
     let r_ctf = ctf.regret(&mdp, h);
     let r_exp = exp.regret(&mdp, h);

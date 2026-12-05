@@ -20,6 +20,7 @@
 //! Run with `cargo run -p why-data --example chapter9_crl`.
 
 use why_data::crl::{
+    Rollout,
     ActionSpace, Cdm, CausalGame, CtfBandit, CtfMdp, CtfUcb, Dataset, Environment, PolicySpace,
     Reward, StageVars, Ucb, UcbPlus, UcbTransfer, behavioral_cloning,
     causal_bounds, causal_mwal, diagram, ett, imitation_backdoor, natural_bounds, optimize, pomis,
@@ -115,9 +116,9 @@ fn task1() {
         let mut total = [0.0; 3];
         for seed in 0..10 {
             let runs = [
-                Ucb.run(&mut env, "X", &y, 3000, seed).unwrap(),
-                UcbPlus { bounds: bounds.clone() }.run(&mut env, "X", &y, 3000, seed).unwrap(),
-                UcbTransfer { observational: obs.clone() }.run(&mut env, "X", &y, 3000, seed).unwrap(),
+                Ucb.run(&mut env, "X", &y, Rollout { episodes: 3000, seed }).unwrap(),
+                UcbPlus { bounds: bounds.clone() }.run(&mut env, "X", &y, Rollout { episodes: 3000, seed }).unwrap(),
+                UcbTransfer { observational: obs.clone() }.run(&mut env, "X", &y, Rollout { episodes: 3000, seed }).unwrap(),
             ];
             for (t, r) in total.iter_mut().zip(&runs) {
                 *t += r.pseudo_regret(&arms).unwrap().last().unwrap() / 10.0;
@@ -199,10 +200,10 @@ fn task3() {
     check("E_π[Y], π ≜ X ← ¬X′ (Ex. 9.12)", t.optimal().1, 0.45, 1e-12);
 
     let mut env = CtfBandit::new(casino.clone(), "X", y.clone()).unwrap();
-    let ctf = CtfUcb.run(&mut env, 2000, 1).unwrap();
+    let ctf = CtfUcb.run(&mut env, Rollout { episodes: 2000, seed: 1 }).unwrap();
     let ctf_regret = ctf.pseudo_regret(&t).unwrap()[1999];
     let mut cdm = Cdm::new(casino, PolicySpace::bandit("X"), y.clone()).unwrap();
-    let ucb = Ucb.run(&mut cdm, "X", &y, 2000, 1).unwrap();
+    let ucb = Ucb.run(&mut cdm, "X", &y, Rollout { episodes: 2000, seed: 1 }).unwrap();
     let ucb_regret = 0.15 * ucb.actions.len() as f64;
     println!("  Experiment 9.7, 2000 episodes: Ctf-UCB regret {ctf_regret:.1}, UCB {ucb_regret:.1}");
     assert!(ctf_regret < 0.2 * ucb_regret);

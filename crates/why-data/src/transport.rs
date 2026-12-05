@@ -152,6 +152,8 @@ pub enum TransportError {
     InvalidInput(String),
     /// An enumeration would exceed its cap.
     TooLarge(String),
+    /// Values were given that assign a variable twice.
+    Assignment(crate::types::AssignmentError),
 }
 
 impl From<DSepError> for TransportError {
@@ -166,9 +168,16 @@ impl From<crate::fairness::FairnessError> for TransportError {
     }
 }
 
+impl From<crate::types::AssignmentError> for TransportError {
+    fn from(e: crate::types::AssignmentError) -> Self {
+        Self::Assignment(e)
+    }
+}
+
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Assignment(e) => e.fmt(f),
             Self::Graph(e) => e.fmt(f),
             Self::Dataset(e) => e.fmt(f),
             Self::Unknown(v) => write!(f, "unknown variable or domain `{v}`"),
@@ -187,6 +196,7 @@ impl std::error::Error for TransportError {
     /// message, so the chain continues from the wrapped error's own source.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::Assignment(e) => e.source(),
             Self::Graph(e) => e.source(),
             Self::Dataset(e) => e.source(),
             _ => None,

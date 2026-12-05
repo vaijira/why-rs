@@ -1,5 +1,6 @@
 //! Identification and estimation with NCMs: Algorithms 44–47 and 49.
 
+use why_data::types::{AssignmentError, IntoAssignment};
 use burn::optim::{AdamConfig, GradientsParams};
 use burn::tensor::{Tensor, activation};
 use why_data::fairness::Dataset;
@@ -26,22 +27,33 @@ pub struct Objective {
 }
 
 impl Objective {
-    /// `P(query)`.
-    #[must_use]
-    pub fn new(query: CtfQuery, values: &[(&str, &str)]) -> Self {
-        Self {
+    /// `P(query)`, with `values` binding the query's symbolic values.
+    ///
+    /// # Errors
+    ///
+    /// [`AssignmentError::Conflict`] if `values` gives a symbol two values.
+    pub fn new(query: CtfQuery, values: impl IntoAssignment<String>) -> Result<Self, AssignmentError> {
+        Ok(Self {
             terms: vec![(1.0, query)],
             values: values
+                .into_assignment()?
                 .iter()
-                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+                .map(|(k, v)| (k.to_string(), v.clone()))
                 .collect(),
-        }
+        })
     }
 
     /// `P(a) − P(b)`, the shape of the ATE, ETT, NDE and Ctf-DE (Table 13.7).
-    #[must_use]
-    pub fn difference(a: CtfQuery, b: CtfQuery, values: &[(&str, &str)]) -> Self {
-        Self::new(a, values).term(-1.0, b)
+    ///
+    /// # Errors
+    ///
+    /// As [`Objective::new`].
+    pub fn difference(
+        a: CtfQuery,
+        b: CtfQuery,
+        values: impl IntoAssignment<String>,
+    ) -> Result<Self, AssignmentError> {
+        Ok(Self::new(a, values)?.term(-1.0, b))
     }
 
     /// The same objective plus `coefficient · P(query)`.
@@ -95,13 +107,18 @@ impl Ncm {
     /// [`NcmError::ImpossibleCondition`] when no draw satisfies `x_*`;
     /// [`NcmError::TooLarge`] when the explicit enumeration needs too many
     /// cells; errors for unknown variables, levels or value names.
+    ///
+    /// [`NcmError::Assignment`] if `values` gives a variable two different values.
     pub fn estimate(
         &self,
         query: &CtfQuery,
-        values: &[(&str, &str)],
+        values: impl IntoAssignment<String>,
         m: usize,
         seed: u64,
     ) -> Result<f64, NcmError> {
+        let values = values.into_assignment()?;
+        let values_pairs: Vec<(&str, &str)> = values.iter().map(|(k, v)| (k, v.as_str())).collect();
+        let values = values_pairs.as_slice();
         self.estimate_expanded(&expand(query, values)?, m, seed)
     }
 
@@ -384,7 +401,7 @@ pub fn fit(g: &Admg, experiments: &[Experiment], config: &NcmConfig) -> Result<N
 ///     .with_weights(vec![0.3, 0.2, 0.1, 0.4])
 ///     .unwrap();
 /// let q = CtfQuery::parse(&g, "P(y_x)").unwrap();
-/// let objective = Objective::new(q, &[("X", "1"), ("Y", "1")]);
+/// let objective = Objective::new(q, &[("X", "1"), ("Y", "1")]).unwrap();
 /// let r = neural_id(&g, &objective, &[Experiment::observational(data)], &NcmConfig::default()).unwrap();
 /// assert!(!r.identifiable); // the bounds are [0.4, 0.9]
 /// ```

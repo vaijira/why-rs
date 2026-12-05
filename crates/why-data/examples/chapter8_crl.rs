@@ -9,6 +9,7 @@
 //! Run with `cargo run -p why-data --example chapter8_crl`.
 
 use why_data::crl::{
+    Rollout,
     Assumptions, Cdm, Dataset, Deterministic, PolicySpace, Rct, Regime, Reward, State, Task, Ucb,
     dp, ipw, optimize, rct_optimal_trials, rct_regret_bound, sequential_backdoor,
     ucb_regret_bound,
@@ -143,7 +144,7 @@ fn main() {
     check("DP from P(V)", dp(&obs, &space, &y, &pi).unwrap().value, 0.9, 1e-12);
 
     let task = Task::new(Regime::See, Assumptions::Diagram(cdm.diagram()), space, y.clone());
-    let learned = task.run(&mut cdm, 20_000, 1).unwrap();
+    let learned = task.run(&mut cdm, Rollout { episodes: 20_000, seed: 1 }).unwrap();
     println!(
         "  Algorithm 19 from 20 000 observations, justified by {}:",
         learned.justification
@@ -162,7 +163,7 @@ fn main() {
         let mut regret = 0.0;
         for seed in 0..runs {
             let run = Rct { trials: n }
-                .run(&mut mab, &PolicySpace::bandit("X"), &y, t, seed)
+                .run(&mut mab, &PolicySpace::bandit("X"), &y, Rollout { episodes: t, seed })
                 .unwrap();
             regret += run.pseudo_regret(&arms).unwrap()[t - 1];
         }
@@ -174,7 +175,7 @@ fn main() {
     }
     let mut regret = 0.0;
     for seed in 0..runs {
-        regret += Ucb.run(&mut mab, "X", &y, t, seed).unwrap().pseudo_regret(&arms).unwrap()[t - 1];
+        regret += Ucb.run(&mut mab, "X", &y, Rollout { episodes: t, seed }).unwrap().pseudo_regret(&arms).unwrap()[t - 1];
     }
     let regret = regret / runs as f64;
     println!(

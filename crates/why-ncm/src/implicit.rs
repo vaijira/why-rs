@@ -1,6 +1,7 @@
 //! Sampling from an NCM (Algorithm 48) and the implicit model's training
 //! losses (Sec. 13.3.2, Eq. 13.154, Table 13.6).
 
+use why_data::types::IntoAssignment;
 use std::collections::BTreeMap;
 
 use burn::tensor::{Tensor, activation};
@@ -182,14 +183,16 @@ impl Ncm {
     ///
     /// [`NcmError::ImpossibleCondition`] when a thousand batches in a row
     /// accept nothing, and errors for unknown variables or levels.
+    ///
+    /// [`NcmError::Assignment`] if `values` gives a variable two different values.
     pub fn sample(
         &self,
         query: &CtfQuery,
-        values: &[(&str, &str)],
+        values: impl IntoAssignment<String>,
         m: usize,
         seed: u64,
     ) -> Result<Vec<Vec<String>>, NcmError> {
-        let e = expand(query, values)?;
+        let e = expand(query, &values.into_assignment()?)?;
         let cells = self.cells(&e)?;
         let sources = Self::query_sources(&cells);
         let mut rng = Rng::new(seed);

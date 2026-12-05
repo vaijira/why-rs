@@ -958,7 +958,7 @@ fn empirical_plug_in_matches_the_formula() {
     let e = statistical_transport(&d, &["X"], "Y", &["Z", "R"]).unwrap();
     for x in 0..2u64 {
         let xs = x.to_string();
-        let got = e.evaluate(&dists, &[("X", &xs), ("Y", "1")]).unwrap();
+        let got = e.evaluate(&dists, &[("X", xs.as_str()), ("Y", "1")]).unwrap();
         let truth = exact.truth("Y", 1, &[("X", x)]);
         assert!((got - truth).abs() < 1e-9);
     }

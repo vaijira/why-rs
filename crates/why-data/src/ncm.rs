@@ -80,6 +80,8 @@ pub enum NcmError {
     TooLarge(usize),
     /// An input argument is out of range.
     InvalidInput(String),
+    /// Values were given that assign a variable twice.
+    Assignment(crate::types::AssignmentError),
 }
 
 impl From<DSepError> for NcmError {
@@ -94,9 +96,16 @@ impl From<CtfError> for NcmError {
     }
 }
 
+impl From<crate::types::AssignmentError> for NcmError {
+    fn from(e: crate::types::AssignmentError) -> Self {
+        Self::Assignment(e)
+    }
+}
+
 impl fmt::Display for NcmError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Assignment(e) => e.fmt(f),
             Self::Graph(e) => e.fmt(f),
             Self::Query(e) => e.fmt(f),
             Self::MissingValue(v) => write!(f, "no level given for the value {v}"),
@@ -121,6 +130,7 @@ impl std::error::Error for NcmError {
     /// message, so the chain continues from the wrapped error's own source.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::Assignment(e) => e.source(),
             Self::Graph(e) => e.source(),
             Self::Query(e) => e.source(),
             _ => None,

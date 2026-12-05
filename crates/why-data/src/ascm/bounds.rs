@@ -1,6 +1,7 @@
 //! Optimal bounds of a counterfactual query from `P(V)` and `G`, by the
 //! canonical model (see the module docs).
 
+use crate::types::IntoAssignment;
 use std::collections::{BTreeMap, HashMap};
 
 use super::{AscmError, Interval};
@@ -63,12 +64,17 @@ const TIE: f64 = 1e-9;
 /// when the conditioning event has probability zero, and
 /// [`AscmError::TooLarge`] past the size limits. Also errors for unknown
 /// variables, levels or value names.
+///
+/// [`AscmError::Assignment`] if `values` gives a variable two different values.
 pub fn optimal_bounds(
     g: &Admg,
     p: &Dataset,
     query: &CtfQuery,
-    values: &[(&str, &str)],
+    values: impl IntoAssignment<String>,
 ) -> Result<Interval, AscmError> {
+        let values = values.into_assignment()?;
+        let values_pairs = values.to_pairs();
+        let values = values_pairs.as_slice();
     let model = Canonical::new(g, p)?;
     model.bounds(query, values)
 }

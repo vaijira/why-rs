@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 
 use super::cdm::{endogenous_domains, evaluate_world, sample_exogenous};
-use super::{CrlError, Reward};
+use super::{CrlError, Reward, Rollout};
 use crate::fairness::SplitMix64;
 use crate::scm::{Model, Value};
 
@@ -296,7 +296,7 @@ pub struct CtfRct {
 }
 
 impl CtfRct {
-    /// Runs for `episodes` episodes in `env`.
+    /// Runs for `rollout.episodes` episodes in `env`.
     ///
     /// # Errors
     ///
@@ -305,9 +305,9 @@ impl CtfRct {
     pub fn run(
         &self,
         env: &mut dyn CtfEnvironment,
-        episodes: usize,
-        seed: u64,
+        rollout: Rollout,
     ) -> Result<CtfRun, CrlError> {
+        let Rollout { episodes, seed } = rollout;
         if self.trials == 0 || self.trials > episodes {
             return Err(CrlError::InvalidInput(format!(
                 "need 0 < N ≤ T, got N = {} and T = {episodes}",
@@ -376,7 +376,7 @@ fn arm_index(arms: &[String], a: &str) -> Result<usize, CrlError> {
 pub struct CtfUcb;
 
 impl CtfUcb {
-    /// Runs for `episodes` episodes in `env`.
+    /// Runs for `rollout.episodes` episodes in `env`.
     ///
     /// # Errors
     ///
@@ -384,9 +384,9 @@ impl CtfUcb {
     pub fn run(
         &self,
         env: &mut dyn CtfEnvironment,
-        episodes: usize,
-        seed: u64,
+        rollout: Rollout,
     ) -> Result<CtfRun, CrlError> {
+        let Rollout { episodes, seed } = rollout;
         let arms = env.arms();
         let k = arms.len();
         let mut rng = SplitMix64::new(seed);
@@ -963,7 +963,7 @@ impl Default for CtfUcbvi {
 }
 
 impl CtfUcbvi {
-    /// Runs `episodes` episodes of `horizon` steps in `env`.
+    /// Runs `rollout.episodes` episodes of `horizon` steps in `env`.
     ///
     /// # Errors
     ///
@@ -973,9 +973,9 @@ impl CtfUcbvi {
         &self,
         env: &mut dyn CtfMdpEnvironment,
         horizon: usize,
-        episodes: usize,
-        seed: u64,
+        rollout: Rollout,
     ) -> Result<UcbviRun, CrlError> {
+        let Rollout { episodes, seed } = rollout;
         if !(self.delta > 0.0 && self.delta < 1.0) || self.bonus < 0.0 || horizon == 0 {
             return Err(CrlError::InvalidInput(format!(
                 "need 0 < δ < 1, c ≥ 0 and H > 0, got δ = {}, c = {}, H = {horizon}",

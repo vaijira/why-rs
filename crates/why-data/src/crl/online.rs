@@ -7,6 +7,39 @@ use super::cdm::uniform_for;
 use super::{CrlError, Dataset, Deterministic, Environment, Plan, PolicySpace, Reward, State, optimize};
 use crate::fairness::SplitMix64;
 
+/// How long an online learner runs, and the seed of its random draws.
+///
+/// Passing the two as named fields keeps them from being swapped: both are
+/// integers, so `run(env, action, reward, 7, 1000)` would otherwise compile.
+///
+/// ```
+/// use why_data::crl::Rollout;
+///
+/// let r = Rollout::new(1000).seed(7);
+/// assert_eq!(r, Rollout { episodes: 1000, seed: 7 });
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Rollout {
+    /// The number of episodes `T`.
+    pub episodes: usize,
+    /// The seed of the learner's random draws.
+    pub seed: u64,
+}
+
+impl Rollout {
+    /// `episodes` episodes, with seed 0.
+    #[must_use]
+    pub fn new(episodes: usize) -> Self {
+        Self { episodes, seed: 0 }
+    }
+
+    /// The same rollout with seed `seed`.
+    #[must_use]
+    pub fn seed(self, seed: u64) -> Self {
+        Self { seed, ..self }
+    }
+}
+
 /// The trace of an online learner.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OnlineRun {
@@ -86,11 +119,11 @@ pub struct Rct {
 }
 
 impl Rct {
-    /// Runs for `episodes` episodes (`T`) in `env`.
+    /// Runs for `rollout.episodes` episodes (`T`) in `env`.
     ///
     /// # Errors
     ///
-    /// [`CrlError::InvalidInput`] if `trials` is zero or exceeds `episodes`.
+    /// [`CrlError::InvalidInput`] if `trials` is zero or exceeds `rollout.episodes`.
     /// [`CrlError::Unknown`] if the environment lacks a variable. Otherwise
     /// as [`optimize`].
     pub fn run(
@@ -98,9 +131,9 @@ impl Rct {
         env: &mut dyn Environment,
         space: &PolicySpace,
         reward: &Reward,
-        episodes: usize,
-        seed: u64,
+        rollout: Rollout,
     ) -> Result<OnlineRun, CrlError> {
+        let Rollout { episodes, seed } = rollout;
         if self.trials == 0 || self.trials > episodes {
             return Err(CrlError::InvalidInput(format!(
                 "need 0 < N ≤ T, got N = {} and T = {episodes}",
@@ -170,7 +203,7 @@ pub(super) fn finish(
 pub struct Ucb;
 
 impl Ucb {
-    /// Runs for `episodes` episodes in `env`, pulling arms of `action`.
+    /// Runs for `rollout.episodes` episodes in `env`, pulling arms of `action`.
     ///
     /// # Errors
     ///
@@ -181,9 +214,9 @@ impl Ucb {
         env: &mut dyn Environment,
         action: &str,
         reward: &Reward,
-        episodes: usize,
-        seed: u64,
+        rollout: Rollout,
     ) -> Result<OnlineRun, CrlError> {
+        let Rollout { episodes, seed } = rollout;
         index_policy(env, action, reward, episodes, seed, &|t, _, n, sum| {
             ucb_index(t, n, sum)
         })

@@ -208,7 +208,7 @@ fn neural() {
     let config = NcmConfig::default();
     let bow = graph(&[("D", "B")], &[("D", "B")]);
     let diet = Experiment::observational(table(&["D", "B"], &[34.0, 78.0, 90.0, 54.0]));
-    let effect = Objective::new(q(&bow, "P(b_d)"), &[("D", "1"), ("B", "1")]);
+    let effect = Objective::new(q(&bow, "P(b_d)"), &[("D", "1"), ("B", "1")]).unwrap();
     let r = neural_id(&bow, &effect, std::slice::from_ref(&diet), &config).unwrap();
     println!(
         "  Ex. 13.9 (bow): min {:.3}, max {:.3}: {}",
@@ -251,7 +251,7 @@ fn neural() {
         q(&g, "P(j_{r, E_{r'}})"),
         q(&g, "P(j_{r'})"),
         &[("R", "1"), ("R'", "0"), ("J", "1")],
-    );
+    ).unwrap();
     let r = neural_id(&g, &nde, &data, &config).unwrap();
     println!(
         "  Ex. 13.15: NDE min {:.3}, max {:.3}, estimate {:.3} (Eq. 13.137: -0.25)",
@@ -271,7 +271,7 @@ fn neural() {
     let ps = Objective::new(
         q(&xy, "P(y_x | x', y')"),
         &[("X", "1"), ("X'", "0"), ("Y", "1"), ("Y'", "0")],
-    );
+    ).unwrap();
     let r = neural_id(&xy, &ps, &data, &config).unwrap();
     println!("  Ex. 13.16: PS min {:.3}, max {:.3}: FAIL", r.min, r.max);
     assert!(!r.identifiable);

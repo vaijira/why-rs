@@ -173,6 +173,7 @@ pub use mixed::{
 };
 pub use offpolicy::{Evaluation, Plan, QTable, dp, ipw, optimize};
 pub use online::{
+    Rollout,
     OnlineRun, Rct, Ucb, rct_optimal_trials, rct_regret_bound, ucb_regret_bound,
 };
 pub use policy::{Deterministic, Policy, State, Stochastic, TabularPolicy, TabularRule, Uniform};

@@ -57,6 +57,7 @@
 //! assert!((phi.values[0] - 0.125).abs() < 1e-12 && (phi.values[1] - 0.125).abs() < 1e-12);
 //! ```
 
+use crate::types::IntoAssignment;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 
@@ -80,6 +81,8 @@ pub enum ExplainError {
     AlreadyInSet(String),
     /// Exact Shapley values over more than 20 variables are not attempted.
     TooMany(usize),
+    /// Values were given that assign a variable twice.
+    Assignment(crate::types::AssignmentError),
 }
 
 impl From<ScmError> for ExplainError {
@@ -88,9 +91,16 @@ impl From<ScmError> for ExplainError {
     }
 }
 
+impl From<crate::types::AssignmentError> for ExplainError {
+    fn from(e: crate::types::AssignmentError) -> Self {
+        Self::Assignment(e)
+    }
+}
+
 impl fmt::Display for ExplainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Assignment(e) => e.fmt(f),
             Self::Scm(e) => e.fmt(f),
             Self::NotEndogenous(v) => write!(f, "`{v}` is not an endogenous variable"),
             Self::NotObserved(v) => write!(f, "explanatory variable `{v}` is not in the evidence"),
@@ -107,6 +117,7 @@ impl std::error::Error for ExplainError {
     /// message, so the chain continues from the wrapped error's own source.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::Assignment(e) => e.source(),
             Self::Scm(e) => e.source(),
             _ => None,
         }
@@ -162,12 +173,26 @@ impl Explainer {
     /// The evidence may include the outcome's observed value (the usual
     /// case) but need not. Every explanatory variable must be observed in the
     /// evidence, and the evidence must have positive probability.
+    ///
+    /// # Errors
+    ///
+    /// [`ExplainError::NotEndogenous`] if the outcome or an evidence or
+    /// explanatory variable is not endogenous, [`ExplainError::Duplicate`] if
+    /// a variable is listed twice, [`ExplainError::OutcomeInSet`] if the
+    /// outcome is explanatory, [`ExplainError::NotObserved`] if an
+    /// explanatory variable is not in the evidence, and [`ExplainError::Scm`]
+    /// if the evidence has probability zero.
+    ///
+    /// [`ExplainError::Assignment`] if `evidence` gives a variable two different values.
     pub fn new(
         model: &Model,
         outcome: &str,
-        evidence: &[(&str, Value)],
+        evidence: impl IntoAssignment<Value>,
         explanatory: &[&str],
     ) -> Result<Self, ExplainError> {
+        let evidence = evidence.into_assignment()?;
+        let evidence_pairs = evidence.to_value_pairs();
+        let evidence = evidence_pairs.as_slice();
         let base = model.world(model.observational()).world();
         let endogenous = |v: &str| {
             if base.variables().iter().any(|n| n == v) {

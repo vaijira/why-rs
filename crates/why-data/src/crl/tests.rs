@@ -810,7 +810,7 @@ fn ucb_and_rct_learn_the_bandit_of_example_8_20() {
 
     let mut ucb_regret = 0.0;
     for seed in 0..runs {
-        let run = Ucb.run(&mut cdm, "X", &reward, t, seed).unwrap();
+        let run = Ucb.run(&mut cdm, "X", &reward, Rollout { episodes: t, seed }).unwrap();
         assert_eq!(run.rewards.len(), t);
         ucb_regret += run.pseudo_regret(&arms).unwrap()[t - 1];
     }
@@ -823,7 +823,7 @@ fn ucb_and_rct_learn_the_bandit_of_example_8_20() {
     let mut rct_regret = 0.0;
     for seed in 0..runs {
         let run = Rct { trials: 1000 }
-            .run(&mut cdm, &PolicySpace::bandit("X"), &reward, t, seed)
+            .run(&mut cdm, &PolicySpace::bandit("X"), &reward, Rollout { episodes: t, seed })
             .unwrap();
         let committed = run.committed.as_ref().unwrap();
         assert_eq!(committed.policy.rule("X").unwrap().action_for(&[]), Some("0"));
@@ -876,7 +876,7 @@ fn rct_learns_a_confounded_two_stage_policy() {
     assert_eq!(best.policy.rule("X1").unwrap().action_for(&["0"]), Some("0"));
 
     let run = Rct { trials: 2000 }
-        .run(&mut cdm.clone(), &dtr_full(), &Reward::total(["Y"]), 2500, 3)
+        .run(&mut cdm.clone(), &dtr_full(), &Reward::total(["Y"]), Rollout { episodes: 2500, seed: 3 })
         .unwrap();
     let committed = run.committed.unwrap();
     close(cdm.evaluate(&committed.policy).unwrap(), 0.7, 1e-12);
@@ -884,7 +884,7 @@ fn rct_learns_a_confounded_two_stage_policy() {
 
     // Algorithm 19 in each regime.
     let see_nuc = Task::new(Regime::See, Assumptions::Nuc, dtr_full(), Reward::total(["Y"]));
-    let learned = see_nuc.run(&mut cdm, 4000, 1).unwrap();
+    let learned = see_nuc.run(&mut cdm, Rollout { episodes: 4000, seed: 1 }).unwrap();
     assert_eq!(learned.justification, Justification::Nuc);
     // NUC was wrong: the records make treatment look better (≈ 0.8), and
     // the plan that follows them is worth only 0.5.
@@ -897,10 +897,10 @@ fn rct_learns_a_confounded_two_stage_policy() {
         dtr_full(),
         Reward::total(["Y"]),
     );
-    assert!(matches!(see_g.run(&mut cdm, 10, 1), Err(CrlError::NotIdentifiable(_))));
+    assert!(matches!(see_g.run(&mut cdm, Rollout { episodes: 10, seed: 1 }), Err(CrlError::NotIdentifiable(_))));
 
     let online = Task::new(Regime::Do, Assumptions::None, dtr_full(), Reward::total(["Y"]));
-    let learned = online.run(&mut cdm, 4000, 1).unwrap();
+    let learned = online.run(&mut cdm, Rollout { episodes: 4000, seed: 1 }).unwrap();
     assert_eq!(learned.justification, Justification::ExperimentalNuc);
     close(cdm.evaluate(&learned.plan.policy).unwrap(), 0.7, 1e-12);
 }
@@ -914,7 +914,7 @@ fn algorithm_19_with_a_diagram_recovers_example_8_24() {
         example_8_23_space(),
         Reward::total(["Y"]),
     );
-    let learned = task.run(&mut cdm, 20_000, 7).unwrap();
+    let learned = task.run(&mut cdm, Rollout { episodes: 20_000, seed: 7 }).unwrap();
     assert_eq!(learned.justification, Justification::SequentialBackdoor);
     close(learned.plan.value, 0.9, 0.02);
     close(cdm.evaluate(&learned.plan.policy).unwrap(), 0.9, 1e-12);

@@ -44,7 +44,7 @@ fn diet() -> Dataset {
 #[test]
 fn example_13_9_the_bow_graph_is_not_identifiable() {
     let g = graph(&[("D", "B")], &[("D", "B")]);
-    let objective = Objective::new(q(&g, "P(b_d)"), &[("D", "1"), ("B", "1")]);
+    let objective = Objective::new(q(&g, "P(b_d)"), &[("D", "1"), ("B", "1")]).unwrap();
     let r = neural_id(
         &g,
         &objective,
@@ -68,7 +68,7 @@ fn example_13_10_the_front_door_effect_is_identified() {
         &["D", "S", "B"],
         &[13.0, 15.0, 21.0, 63.0, 81.0, 27.0, 9.0, 27.0],
     );
-    let objective = Objective::new(q(&g, "P(b_d)"), &[("D", "1"), ("B", "1")]);
+    let objective = Objective::new(q(&g, "P(b_d)"), &[("D", "1"), ("B", "1")]).unwrap();
     let r = neural_id(
         &g,
         &objective,
@@ -103,7 +103,7 @@ fn example_13_15_the_natural_direct_effect_is_identified() {
         q(&g, "P(j_{r, E_{r'}})"),
         q(&g, "P(j_{r'})"),
         &[("R", "1"), ("R'", "0"), ("J", "1")],
-    );
+    ).unwrap();
     let r = neural_id(&g, &objective, &hiring(), &NcmConfig::default()).unwrap();
     assert!(r.identifiable);
     assert!((r.estimate.unwrap() + 0.25).abs() < 0.03); // Eq. 13.137
@@ -120,7 +120,7 @@ fn example_13_16_the_probability_of_sufficiency_is_not_identified() {
     let objective = Objective::new(
         q(&g, "P(y_x | x', y')"),
         &[("X", "1"), ("X'", "0"), ("Y", "1"), ("Y'", "0")],
-    );
+    ).unwrap();
     let r = neural_id(&g, &objective, &data, &NcmConfig::default()).unwrap();
     assert!(!r.identifiable);
     // Eqs. 13.138–13.139: M̂_1 and M̂_2 attain 0 and 1.
@@ -131,7 +131,7 @@ fn example_13_16_the_probability_of_sufficiency_is_not_identified() {
 fn algorithm_45_decides_symbolically_and_fits_only_when_identified() {
     let config = NcmConfig::default();
     let bow = graph(&[("D", "B")], &[("D", "B")]);
-    let objective = Objective::new(q(&bow, "P(b_d)"), &[("D", "1"), ("B", "1")]);
+    let objective = Objective::new(q(&bow, "P(b_d)"), &[("D", "1"), ("B", "1")]).unwrap();
     let none = symbolic_then_neural(
         &bow,
         &objective,
@@ -217,7 +217,7 @@ fn algorithm_49_agrees_on_a_markovian_effect() {
         kind: Kind::Implicit,
         ..NcmConfig::default()
     };
-    let objective = Objective::new(q(&g, "P(y_x)"), &[("X", "1"), ("Y", "1")]);
+    let objective = Objective::new(q(&g, "P(y_x)"), &[("X", "1"), ("Y", "1")]).unwrap();
     let r = neural_id(&g, &objective, &[Experiment::observational(data)], &config).unwrap();
     assert!(r.identifiable, "{} {}", r.min, r.max);
     assert!((r.estimate.unwrap() - 0.7).abs() < 0.05);
@@ -378,7 +378,7 @@ fn algorithm_52_decides_abstract_identification() {
             tau = tau.keep("R").unwrap();
         }
         let gc = tau.cdag(&g).unwrap();
-        let objective = Objective::new(q(&gc, "P(y_x)"), &[("X", "1"), ("Y", "1")]);
+        let objective = Objective::new(q(&gc, "P(y_x)"), &[("X", "1"), ("Y", "1")]).unwrap();
         let r = neural_abstract_id(
             &g,
             &tau,

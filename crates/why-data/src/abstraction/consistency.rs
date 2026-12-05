@@ -1,5 +1,6 @@
 //! Quantities across an abstraction and Q-τ consistency (Def. 15.2.3).
 
+use crate::types::{Assignment, AssignmentError, IntoAssignment};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Abstraction, AbstractionError};
@@ -25,18 +26,21 @@ pub struct Term {
 }
 
 impl Term {
-    /// A term from string pairs.
-    #[must_use]
-    pub fn new(intervention: &[(&str, &str)], event: &[(&str, &str)]) -> Self {
-        let own = |v: &[(&str, &str)]| {
-            v.iter()
-                .map(|(a, b)| ((*a).to_string(), (*b).to_string()))
-                .collect()
-        };
-        Self {
-            intervention: own(intervention),
-            event: own(event),
-        }
+    /// A term from the intervention `x_i` and the high-level event
+    /// `y_{H,i}`.
+    ///
+    /// # Errors
+    ///
+    /// [`AssignmentError::Conflict`] if either gives a variable two values.
+    pub fn new(
+        intervention: impl IntoAssignment<String>,
+        event: impl IntoAssignment<String>,
+    ) -> Result<Self, AssignmentError> {
+        let own = |a: Assignment<String>| a.iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
+        Ok(Self {
+            intervention: own(intervention.into_assignment()?),
+            event: own(event.into_assignment()?),
+        })
     }
 }
 

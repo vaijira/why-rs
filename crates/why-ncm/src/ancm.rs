@@ -1,6 +1,7 @@
 //! Algorithm 50 (ANCM): a G-NCM that generates labelled images, trained as
 //! a variational autoencoder (Sec. 14.3.1).
 
+use why_data::types::IntoAssignment;
 use burn::module::Module;
 use burn::optim::{AdamConfig, GradientsParams};
 use burn::tensor::{Tensor, activation};
@@ -355,12 +356,17 @@ impl Ancm {
     ///
     /// [`NcmError::UnknownVariable`] and [`NcmError::UnknownLevel`] for a
     /// bad intervention.
+    ///
+    /// [`NcmError::Assignment`] if `intervention` gives a variable two different values.
     pub fn sample(
         &self,
         n: usize,
-        intervention: &[(&str, &str)],
+        intervention: impl IntoAssignment<String>,
         seed: u64,
     ) -> Result<Vec<Edit>, NcmError> {
+        let intervention = intervention.into_assignment()?;
+        let intervention_pairs: Vec<(&str, &str)> = intervention.iter().map(|(k, v)| (k, v.as_str())).collect();
+        let intervention = intervention_pairs.as_slice();
         let x = self.intervention(intervention)?;
         let k = self.ncm.spec.names.len();
         let mut rng = Rng::new(seed);
@@ -387,13 +393,18 @@ impl Ancm {
     /// list of the wrong size, [`NcmError::ImpossibleCondition`] when no
     /// draw of `Û_C` can produce the labels, and errors for unknown
     /// variables or levels.
+    ///
+    /// [`NcmError::Assignment`] if `intervention` gives a variable two different values.
     pub fn edit(
         &self,
         image: &[f32],
         labels: Option<&[&str]>,
-        intervention: &[(&str, &str)],
+        intervention: impl IntoAssignment<String>,
         seed: u64,
     ) -> Result<Edit, NcmError> {
+        let intervention = intervention.into_assignment()?;
+        let intervention_pairs: Vec<(&str, &str)> = intervention.iter().map(|(k, v)| (k, v.as_str())).collect();
+        let intervention = intervention_pairs.as_slice();
         self.check(image)?;
         let x = self.intervention(intervention)?;
         let spec = &self.ncm.spec;
